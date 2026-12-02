@@ -7,7 +7,7 @@ type ListEntry = { cookie: string; category: string; domain: string; wildcardMat
 export type CookieTable = {
   exact: Record<string, CookieType>; // names of 4+ characters, and _ga
   prefixes: [prefix: string, type: CookieType][]; // 4+ characters
-  short: [name: string, host: string, type: CookieType][]; // names under 4 characters, on their list host only (LB2)
+  onHost: [name: string, host: string, type: CookieType, prefix: boolean][]; // on their list host only: short names (LB2), plain words (D12)
   consent: string[];
   consentPrefixes: string[];
 };
@@ -16,6 +16,8 @@ const COMMON_WORDS = new Set(['cart', 'lang', 'token', 'login', 'locale', 'sessi
 const CONSENT_WORD = /consent|cmp|gdpr|optanon|cookielaw|usprivacy|didomi|^cky-/i;
 const OPT_OUT_RECORDS = new Set(['usprivacy', 'mtm_consent_removed', 'dtm_gdpr_delete']); // LB3: never reset
 const SESSION_WORD = /sess|auth|token|login|csrf|xsrf|jwt/i; // D10: session names; sess covers session
+// D12: plain-word list names, so common on other sites that they match only on their list host.
+const PLAIN_WORDS = new Set(['data-', 'partner-', 'visitor', 'visitor_id', 'visitor-id', 'uuid', 'version', 'viewer', 'sync', 'hash', 'audit', 'audience', 'Conversion', 'DISPATCHER', 'lantern', 'pluto', 'guest_id', 'personalization_id', '_routing_id', 'CAID']);
 const LOGIN_SITES = new Set(['google', 'youtube', 'facebook', 'instagram', 'x', 'twitter', 'linkedin', 'microsoft', 'live', 'bing', 'yahoo', 'tiktok', 'pinterest', 'reddit', 'amazon', 'apple', 'github', 'messenger', 'threads', 'whatsapp', 'snapchat', 'hubspot']); // LB1, D11
 
 const neverDeletes = (name: string) => COMMON_WORDS.has(name.toLowerCase()) || CONSENT_WORD.test(name);
@@ -38,15 +40,15 @@ export function buildCookieTable(list: Record<string, ListEntry[]>): CookieTable
     const prefix = wildcardMatch === '1';
     const short = name.length < 4 && name !== '_ga';
     if (!type || (short && prefix) || neverDeletes(name) || coversNeeded(name, prefix)) continue;
-    const host = short ? hostOf(domain) : '';
-    if (host === undefined) continue; // a short name with no host is never a delete class (LB2)
+    const host = short || PLAIN_WORDS.has(name) ? hostOf(domain) : '';
+    if (host === undefined) continue; // a short name or a plain word with no host is never a delete class (LB2, D12)
     const key = JSON.stringify([prefix, name, host]);
     rules.set(key, type);
   }
-  const table: CookieTable = { exact: {}, prefixes: [], short: [], consent: [], consentPrefixes: [] };
+  const table: CookieTable = { exact: {}, prefixes: [], onHost: [], consent: [], consentPrefixes: [] };
   for (const [key, type] of rules) {
     const [prefix, name, host] = JSON.parse(key) as [boolean, string, string];
-    if (host) table.short.push([name, host, type]);
+    if (host) table.onHost.push([name, host, type, prefix]);
     else if (prefix) table.prefixes.push([name, type]);
     else table.exact[name] = type;
   }
@@ -69,6 +71,8 @@ export function classify(name: string, domain: string, t: CookieTable = (table ?
   if (SESSION_WORD.test(name)) return 'needed';
   if (COMMON_WORDS.has(name.toLowerCase())) return 'unknown'; // a list prefix can cover a common word
   if (Object.hasOwn(t.exact, name)) return t.exact[name];
-  if (name.length >= 4) return t.prefixes.find(([p]) => name.startsWith(p))?.[1] ?? 'unknown';
-  return t.short.find(([n, h]) => n === name && (host === h || host.endsWith('.' + h)))?.[2] ?? 'unknown';
+  const prefix = t.prefixes.find(([p]) => name.startsWith(p));
+  if (prefix) return prefix[1];
+  const onHost = ([n, h, , p]: CookieTable['onHost'][number]) => (p ? name.startsWith(n) : n === name) && (host === h || host.endsWith('.' + h));
+  return t.onHost.find(onHost)?.[2] ?? 'unknown';
 }

@@ -28,10 +28,10 @@ const waitPast = (page: Page, deleteMs: number) => page.waitForTimeout(Math.max(
 test('with Ordinary, _fbp set by a page is gone within 2 s, while _ga and an unknown cookie stay', async ({ context, worker, server }) => {
   const page = await context.newPage();
   await page.goto(`${server}/blank.html`);
-  const ms = await timeDeletes(page, worker, ['_fbp', '_ga', 'theme'], ['_fbp']);
+  const ms = await timeDeletes(page, worker, ['_fbp', '_ga', 'theme', 'data-theme'], ['_fbp']);
   expect(ms).toBeLessThan(2_000);
   await waitPast(page, ms);
-  expect(await cookieNames(worker, '127.0.0.1')).toEqual(['_ga', 'theme']);
+  expect(await cookieNames(worker, '127.0.0.1')).toEqual(['_ga', 'data-theme', 'theme']); // data-theme: D12
 });
 
 test('with Plain, _fbp, _ga and _gid are gone and an unknown cookie stays', async ({ context, worker, server }) => {

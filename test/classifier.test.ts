@@ -6,12 +6,13 @@ import { buildCookieTable, classify } from '../src/classifier.ts';
 const table = buildCookieTable(list);
 const entries = Object.values(list).flat();
 
-// The controller's count at 7786335 (decisions.md); progress.md of T-1 names each difference.
+// The controller's count at 7786335 (decisions.md), less D12's 20 plain words (17 exact, 3 prefixes; 17 move to the host rules,
+// lantern, CAID and visitor_id have no host); progress.md names each difference.
 test('the cookie table built from the vendored list holds the counted rules', () => {
-  assert.equal(Object.keys(table.exact).filter((n) => n !== '_ga').length, 969);
+  assert.equal(Object.keys(table.exact).filter((n) => n !== '_ga').length, 952);
   assert.equal(table.exact._ga, 'analytics');
-  assert.equal(table.prefixes.length, 118);
-  assert.equal(table.short.length, 121);
+  assert.equal(table.prefixes.length, 115);
+  assert.equal(table.onHost.length, 138);
   assert.equal(new Set([...table.consent, ...table.consentPrefixes]).size, 97);
 });
 
@@ -117,13 +118,37 @@ test('every consent-tool name of the table gives consent-tool on shop.example', 
   for (const n of [...table.consent, ...table.consentPrefixes.map((p) => p + 'x9')]) assert.equal(classify(n, 'shop.example'), 'consent-tool', n);
 });
 
+// D12: plain-word list names match only on their list host or a subdomain.
+const plainWords: [string, string, string][] = [
+  ['data-theme', 'shop.example', 'unknown'],
+  ['version', 'shop.example', 'unknown'],
+  ['hash', 'shop.example', 'unknown'],
+  ['sync', 'shop.example', 'unknown'],
+  ['guest_id', 'shop.example', 'unknown'],
+  ['visitor', 'shop.example', 'unknown'],
+  ['visitor_id123', 'shop.example', 'unknown'],
+  ['uuid', '.mathtag.com', 'marketing'],
+  ['uuid', 'shop.example', 'unknown'],
+  ['data-x', 'contextual.media.net', 'marketing'],
+  ['lantern', 'shop.example', 'unknown'],
+  ['lantern', '.mathtag.com', 'unknown'],
+  ['CAID', 'shop.example', 'unknown'],
+  ['CAID', 'ads.example.net', 'unknown'],
+  ['_fbp', 'shop.example', 'marketing'],
+  ['_ga', 'shop.example', 'analytics'],
+  ['_gid', 'shop.example', 'analytics'],
+];
+for (const [name, domain, want] of plainWords) {
+  test(`classify ${name} on ${domain} gives ${want} (D12)`, () => assert.equal(classify(name, domain), want));
+}
+
 const COMMON = ['cart', 'lang', 'token', 'login', 'locale', 'session', 'user', 'auth', 'test', 'state'];
 const CONSENT_WORD = /consent|cmp|gdpr|optanon|cookielaw|usprivacy|didomi|^cky-/i;
 const needed = entries.filter((e) => !['Analytics', 'Marketing'].includes(e.category));
 const underNeeded = (name: string) => needed.some((e) => e.cookie === name || (e.wildcardMatch === '1' && name.startsWith(e.cookie)));
 
 test('no rule of the table is a common word, has a consent-tool word, or is a needed name', () => {
-  const rules = [...Object.keys(table.exact), ...table.prefixes.map(([p]) => p), ...table.short.map(([n]) => n)];
+  const rules = [...Object.keys(table.exact), ...table.prefixes.map(([p]) => p), ...table.onHost.map(([n]) => n)];
   for (const n of rules) {
     assert.ok(!COMMON.includes(n.toLowerCase()), n);
     assert.ok(!CONSENT_WORD.test(n), n);
