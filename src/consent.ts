@@ -13,7 +13,7 @@ type Deps = {
 
 // Answers one autoconsent content-script message; undefined means no reply.
 export async function handleConsentMessage(
-  msg: { type: string; id?: string; code?: string; snippetId?: string },
+  msg: { type: string; id?: string; code?: string; snippetId?: string; cmp?: string; result?: boolean; isCosmetic?: boolean },
   sender: chrome.runtime.MessageSender,
   { runtime, scripting, storage }: Deps,
 ) {
@@ -28,18 +28,34 @@ export async function handleConsentMessage(
         ? { autoconsent: fullRules.autoconsent }
         : { autoconsent: [], compact: filterCompactRules(compactRules, { url: sender.url, mainFrame: sender.frameId === 0 }) },
       // The tab's page decides, so frames of other domains inside a paused site are left alone too.
-      config: { enabled: !paused.includes(siteOf(sender.tab.url ?? sender.url)), autoAction: optIn ? 'optIn' : 'optOut', enableCosmeticRules: true },
+      config: {
+        enabled: !paused.includes(siteOf(sender.tab.url ?? sender.url)),
+        autoAction: optIn ? 'optIn' : 'optOut',
+        enableCosmeticRules: true,
+        ...(globalThis.__DEV__ && { logs: { lifecycle: true, rulesteps: true, evals: true, errors: true } }),
+      },
     };
   }
   if (msg.type === 'eval') {
     // Main-world code only from autoconsent's own snippets, by id; msg.code is never run.
     const id = msg.snippetId;
-    if (!id || !Object.hasOwn(evalSnippets, id)) return { type: 'evalResp', id: msg.id, result: false };
+    if (!id || !Object.hasOwn(evalSnippets, id)) {
+      if (globalThis.__DEV__) console.log(`Cookie Oven: refused eval ${id} from ${sender.url}`);
+      return { type: 'evalResp', id: msg.id, result: false };
+    }
     const [injected] = await scripting.executeScript({
       target: { tabId: sender.tab.id!, frameIds: [sender.frameId!] },
       world: 'MAIN',
       func: evalSnippets[id as keyof typeof evalSnippets],
     });
     return { type: 'evalResp', id: msg.id, result: injected?.result };
+  }
+  // Results and done get no reply in run 1 (the ledger takes them in run 3).
+  if (globalThis.__DEV__) {
+    if (msg.type === 'optOutResult' || msg.type === 'optInResult') {
+      console.log(`Cookie Oven: ${msg.cmp} ${msg.type === 'optInResult' ? 'accept' : 'reject'}${msg.result ? '' : ' failed'} on ${sender.url}`);
+    } else if (msg.type === 'autoconsentDone' && msg.isCosmetic) {
+      console.log(`Cookie Oven: hid ${msg.cmp} pop-up on ${sender.url}`);
+    }
   }
 }

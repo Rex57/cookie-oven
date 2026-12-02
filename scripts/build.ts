@@ -26,5 +26,7 @@ await esbuild.build({
   target: 'chrome120',
   conditions: ['svelte', 'browser'],
   plugins: [sveltePlugin()],
+  define: { 'globalThis.__DEV__': String(values.dev) },
+  minifySyntax: true, // drops the dev-only branches from a release build
 });
 console.log(`Built ${out}`);
