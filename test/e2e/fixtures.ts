@@ -1,4 +1,4 @@
-import { test as base, chromium, type BrowserContext } from '@playwright/test';
+import { test as base, chromium, type BrowserContext, type Worker } from '@playwright/test';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -7,7 +7,7 @@ const root = join(import.meta.dirname, '..', '..');
 const dist = join(root, 'dist', 'chromium');
 const pages = join(import.meta.dirname, 'pages');
 
-export const test = base.extend<{ context: BrowserContext; extensionId: string; server: string }>({
+export const test = base.extend<{ context: BrowserContext; worker: Worker; extensionId: string; server: string }>({
   context: async ({}, use) => {
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
@@ -16,8 +16,11 @@ export const test = base.extend<{ context: BrowserContext; extensionId: string; 
     await use(context);
     await context.close();
   },
-  extensionId: async ({ context }, use) => {
-    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  // The extension's service worker: worker.evaluate runs code with the chrome API, as the extension.
+  worker: async ({ context }, use) => {
+    await use(context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker')));
+  },
+  extensionId: async ({ worker }, use) => {
     await use(new URL(worker.url()).host);
   },
   // Serves test/e2e/pages on 127.0.0.1 at a free port.
