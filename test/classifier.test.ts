@@ -39,6 +39,9 @@ for (const [domain, names] of login) {
 const cases: [string, string, string][] = [
   ['_fbp', 'shop.example', 'marketing'],
   ['hubspotutk', 'shop.example', 'marketing'],
+  ['_fbp', 'rex.github.io', 'marketing'], // F5: a github.io site is its own site, not GitHub
+  ['_ga', '.foo.github.io', 'analytics'],
+  ['_fbp', '.github.com', 'needed'],
   ['_ga', 'shop.example', 'analytics'],
   ['_ga_ABC123', '.shop.example', 'analytics'],
   ['_gid', 'shop.example', 'analytics'],
