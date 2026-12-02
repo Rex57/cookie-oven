@@ -1,0 +1,32 @@
+import * as esbuild from 'esbuild';
+import sveltePlugin from 'esbuild-svelte';
+import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+
+const TARGETS = ['chromium'];
+const { values } = parseArgs({ options: { target: { type: 'string' }, dev: { type: 'boolean', default: false } } });
+const target = values.target;
+if (!target || !TARGETS.includes(target)) {
+  console.error(`Unknown target "${target ?? ''}". Use --target with one of: ${TARGETS.join(', ')}`);
+  process.exit(1);
+}
+
+const root = join(import.meta.dirname, '..');
+const out = join(root, 'dist', target);
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+copyFileSync(join(root, 'src', `manifest.${target}.json`), join(out, 'manifest.json'));
+copyFileSync(join(root, 'src/popup/popup.html'), join(out, 'popup.html'));
+await esbuild.build({
+  entryPoints: { background: join(root, 'src/background.ts'), content: join(root, 'src/content.ts'), popup: join(root, 'src/popup/popup.ts') },
+  outdir: out,
+  bundle: true,
+  format: 'iife',
+  target: 'chrome120',
+  conditions: ['svelte', 'browser'],
+  plugins: [sveltePlugin()],
+  define: { 'globalThis.__DEV__': String(values.dev) },
+  minifySyntax: true, // drops the dev-only branches from a release build
+});
+console.log(`Built ${out}`);

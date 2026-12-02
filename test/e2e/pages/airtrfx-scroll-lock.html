@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>airtrfx copy with scroll lock</title></head>
+<body style="overflow: hidden">
+<h1>A page with a copy of the hide-only airtrfx pop-up that locks page scroll</h1>
+<!-- Markup for autoconsent 18.16.0 rule "airtrfx": optOut only hides #gdpr-portal-root. -->
+<div id="gdpr-portal-root">
+  <div class="gdpr" style="position: fixed; inset: auto 0 0 0; background: #eee; padding: 1em">
+    <p>We use cookies.</p>
+    <button class="gdpr__cta">Got it</button>
+  </div>
+</div>
+<div style="height: 3000px">Tall content to scroll.</div>
+<script>
+  window.clicks = [];
+  for (const button of document.querySelectorAll('button')) {
+    button.addEventListener('click', () => window.clicks.push(button.className));
+  }
+</script>
+</body>
+</html>

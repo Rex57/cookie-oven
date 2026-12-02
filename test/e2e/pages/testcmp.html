@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Test page CMP copy</title></head>
+<body>
+<h1>A page with a copy of autoconsent's test pop-up</h1>
+<!-- Markup for autoconsent 18.16.0 rule "Test page CMP"; its optOut has the eval step EVAL_TESTCMP_STEP. -->
+<div id="privacy-test-page-cmp-test">
+  <p>This site uses cookies.</p>
+  <button id="accept-all">Accept all</button>
+  <button id="reject-all">Reject all</button>
+</div>
+<script>
+  window.clicks = [];
+  window.results = { results: [] };
+  for (const button of document.querySelectorAll('#privacy-test-page-cmp-test button')) {
+    button.addEventListener('click', () => {
+      window.clicks.push(button.id);
+      window.results.results.push('button_clicked');
+      document.getElementById('privacy-test-page-cmp-test').remove();
+    });
+  }
+</script>
+</body>
+</html>

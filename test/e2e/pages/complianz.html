@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Complianz copy</title></head>
+<body>
+<h1>A page with a copy of the Complianz banner</h1>
+<!-- Markup for autoconsent 18.16.0 rule "Complianz banner". -->
+<div id="cmplz-cookiebanner-container">
+  <div class="cmplz-cookiebanner cmplz-show">
+    <p>We use cookies to improve this site.</p>
+    <button class="cmplz-btn cmplz-accept">Accept</button>
+    <button class="cmplz-btn cmplz-deny">Deny</button>
+  </div>
+</div>
+<script>
+  if (location.search === '?scroll-lock') document.body.style.overflow = 'hidden';
+  window.clicks = [];
+  window.clickTimes = []; // ms since navigation start
+  for (const button of document.querySelectorAll('.cmplz-btn')) {
+    button.addEventListener('click', () => {
+      window.clicks.push(button.classList.contains('cmplz-deny') ? 'deny' : 'accept');
+      window.clickTimes.push(performance.now());
+      document.cookie = 'cmplz_banner-status=dismissed';
+      document.getElementById('cmplz-cookiebanner-container').remove();
+    });
+  }
+</script>
+</body>
+</html>
