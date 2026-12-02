@@ -35,7 +35,7 @@ test('the --dev build logs answers, hidden pop-ups and refused evals, and turns 
   assert.match(own, /console\.log\(`Cookie Oven: refused eval /);
   assert.match(own, /console\.log\(`Cookie Oven: eval \$\{id\} failed on /);
   assert.match(own, /logs: \{ lifecycle: /);
-  assert.match(own, /console\.log\(`Cookie Oven: deleted \$\{cookie\.name\} on \$\{cookie\.domain\}`\)/);
+  assert.match(own, /console\.log\(`Cookie Oven: \$\{deleted \? "deleted" : "failed to delete"\} \$\{cookie\.name\} on \$\{cookie\.domain\}`\)/);
 });
 
 test('the release build holds no console call of Cookie Oven\'s own code', () => {

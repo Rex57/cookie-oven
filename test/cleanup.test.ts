@@ -57,6 +57,37 @@ for (const [kind, preset, gone] of presets) {
   });
 }
 
+const pauseCases: [string, string[], Partial<chrome.cookies.Cookie>, boolean][] = [
+  ['a refused cookie of a paused site', ['shop.example'], { domain: '.www.shop.example' }, false],
+  ["a refused cookie whose partition's top site is paused", ['news.example'], { domain: 'ads.example', partitionKey: { topLevelSite: 'https://news.example' } }, false],
+  ['a refused cookie of another site, set while a paused site is open', ['news.example'], { domain: '.ads.example' }, true],
+  ['a refused cookie when another site is paused', ['other.example'], { domain: '.shop.example' }, true],
+];
+for (const [kind, paused, c, removed] of pauseCases) {
+  test(`${kind} is ${removed ? '' : 'not '}removed (D5)`, async () => {
+    const { removals, deps } = fakes(undefined, { paused });
+    await createCleanup(deps).onCookieChanged(change({ name: '_fbp', ...c }));
+    assert.equal(removals.length, removed ? 1 : 0);
+  });
+}
+
+test('a refused cookie in the private store (storeId "1") is removed with that storeId', async () => {
+  const { removals, deps } = fakes();
+  await createCleanup(deps).onCookieChanged(change({ name: '_fbp', domain: '.shop.example', storeId: '1' }));
+  assert.deepEqual(removals, [{ url: 'http://shop.example/', name: '_fbp', storeId: '1' }]);
+});
+
+for (const [kind, opts] of [['resolves null', { removeResult: 'null' }], ['rejects', { removeResult: 'reject' }], ['is followed by a read that still finds the cookie', { stillThere: true }]] as const) {
+  test(`a remove that ${kind} ends as a failed delete and onCookieChanged does not reject`, async (t) => {
+    const log = t.mock.method(console, 'log', () => {});
+    globalThis.__DEV__ = true;
+    t.after(() => { globalThis.__DEV__ = undefined; });
+    const { deps } = fakes(undefined, {}, opts);
+    await createCleanup(deps).onCookieChanged(change({ name: '_fbp', domain: '.shop.example' }));
+    assert.deepEqual(log.mock.calls.map((c) => c.arguments.join(' ')), ['Cookie Oven: failed to delete _fbp on .shop.example']);
+  });
+}
+
 test('in a development build, a delete logs one line with the name and domain, never the value', async (t) => {
   const log = t.mock.method(console, 'log', () => {});
   globalThis.__DEV__ = true;

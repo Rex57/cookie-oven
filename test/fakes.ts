@@ -1,5 +1,10 @@
 // Fakes of the chrome API objects the modules take; every call is recorded in `calls`.
-export function fakes(id = 'cookie-oven-id', saved: Record<string, unknown> = {}, { failWrites = false, failScripts = false } = {}) {
+// removeResult: what cookies.remove does ('ok' resolves details, 'null' resolves null, 'reject' rejects); stillThere: a second read finds the cookie.
+export function fakes(
+  id = 'cookie-oven-id',
+  saved: Record<string, unknown> = {},
+  { failWrites = false, failScripts = false, removeResult = 'ok', stillThere = false } = {},
+) {
   const calls: string[] = [];
   const injections: unknown[] = [];
   const removals: unknown[] = [];
@@ -18,7 +23,12 @@ export function fakes(id = 'cookie-oven-id', saved: Record<string, unknown> = {}
       remove: async (details: { name: string; url: string; storeId?: string }) => {
         calls.push('remove');
         removals.push(details);
-        return { name: details.name, url: details.url, storeId: details.storeId };
+        if (removeResult === 'reject') throw new Error('No host permissions for cookies at url');
+        return removeResult === 'null' ? null : { name: details.name, url: details.url, storeId: details.storeId };
+      },
+      get: async (details: { name: string; url: string }) => {
+        calls.push('cookies.get');
+        return stillThere ? { name: details.name, value: 'v', domain: new URL(details.url).hostname, path: '/' } : null;
       },
     },
     storage: {

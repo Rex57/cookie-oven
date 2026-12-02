@@ -64,6 +64,16 @@ test('with Custom with analytics off and marketing on, _ga is gone and _fbp stay
   expect(await cookieNames(worker, '127.0.0.1')).toEqual(['_fbp']);
 });
 
+test('with 127.0.0.1 paused, _fbp set by the page stays (D5)', async ({ context, worker, server }) => {
+  const page = await context.newPage();
+  await page.goto(`${server}/blank.html`);
+  const ms = await timeDeletes(page, worker, ['_fbp'], ['_fbp']); // without the pause, for the time to wait
+  await worker.evaluate(() => chrome.storage.local.set({ paused: ['127.0.0.1'] }));
+  await setCookies(page, ['_fbp=2; path=/']);
+  await waitPast(page, ms);
+  expect(await cookieNames(worker, '127.0.0.1')).toEqual(['_fbp']);
+});
+
 test('on a page served as facebook.com, c_user and datr set by the page stay (LB1)', async ({ context, worker, server, facebook }) => {
   const page = await context.newPage();
   await page.goto(`${server}/blank.html`);
