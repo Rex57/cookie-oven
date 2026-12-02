@@ -41,8 +41,8 @@ const cases: [string, string, string][] = [
   ['IDE', 'shop.example', 'unknown'],
   ['IDE', 'notdoubleclick.net', 'unknown'],
   ['ide', '.doubleclick.net', 'unknown'],
-  ['PHPSESSID', 'shop.example', 'unknown'],
-  ['sticky_session', 'shop.example', 'unknown'],
+  ['PHPSESSID', 'shop.example', 'needed'],
+  ['sticky_session', 'shop.example', 'needed'],
   ['gcl', 'shop.example', 'unknown'],
   ['OptanonConsent', 'shop.example', 'consent-tool'],
   ['euconsent-v2', 'shop.example', 'consent-tool'],
@@ -69,6 +69,21 @@ test('buildCookieTable keeps no rule under or over a needed prefix', () => {
   assert.deepEqual(t.exact, { trackme: 'marketing' });
   assert.deepEqual(t.prefixes, []);
 });
+
+// D10: a session name is never deleted, whatever the list says.
+const sessions: [string, string][] = [
+  ['sessionid', 'www.djangoproject.com'],
+  ['auth_token', 'shop.example'],
+  ['intercom-session-abc', 'app.example'],
+  ['QSI_HistorySession', 'shop.example'],
+  ['csrftoken', 'shop.example'],
+  ['XSRF-TOKEN', 'shop.example'],
+  ['my_JWT', 'shop.example'],
+  ['userLogin', 'shop.example'],
+];
+for (const [name, domain] of sessions) {
+  test(`the session name ${name} on ${domain} gives needed (D10)`, () => assert.equal(classify(name, domain), 'needed'));
+}
 
 const COMMON = ['cart', 'lang', 'token', 'login', 'locale', 'session', 'user', 'auth', 'test', 'state'];
 const CONSENT_WORD = /consent|cmp|gdpr|optanon|cookielaw|usprivacy|didomi|^cky-/i;

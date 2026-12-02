@@ -15,6 +15,7 @@ export type CookieTable = {
 const COMMON_WORDS = new Set(['cart', 'lang', 'token', 'login', 'locale', 'session', 'user', 'auth', 'test', 'state']); // D8
 const CONSENT_WORD = /consent|cmp|gdpr|optanon|cookielaw|usprivacy|didomi|^cky-/i;
 const OPT_OUT_RECORDS = new Set(['usprivacy', 'mtm_consent_removed', 'dtm_gdpr_delete']); // LB3: never reset
+const SESSION_WORD = /sess|auth|token|login|csrf|xsrf|jwt/i; // D10: session names; sess covers session
 const LOGIN_SITES = new Set(['google', 'youtube', 'facebook', 'instagram', 'x', 'twitter', 'linkedin', 'microsoft', 'live', 'bing', 'yahoo', 'tiktok', 'pinterest', 'reddit', 'amazon', 'apple', 'github']); // LB1
 
 const neverDeletes = (name: string) => COMMON_WORDS.has(name.toLowerCase()) || CONSENT_WORD.test(name);
@@ -63,7 +64,7 @@ let table: CookieTable | undefined;
 export function classify(name: string, domain: string): CookieClass {
   const t = (table ??= loadTable());
   const host = domain.replace(/^\./, '').toLowerCase();
-  if (LOGIN_SITES.has(getDomainWithoutSuffix(host) ?? '')) return 'needed';
+  if (LOGIN_SITES.has(getDomainWithoutSuffix(host) ?? '') || SESSION_WORD.test(name)) return 'needed';
   if (t.consent.includes(name) || t.consentPrefixes.some((p) => name.startsWith(p))) return 'consent-tool';
   if (Object.hasOwn(t.exact, name)) return t.exact[name];
   if (name.length >= 4) return t.prefixes.find(([p]) => name.startsWith(p))?.[1] ?? 'unknown';
