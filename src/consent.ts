@@ -43,12 +43,18 @@ export async function handleConsentMessage(
       if (globalThis.__DEV__) console.log(`Cookie Oven: refused eval ${id} from ${sender.url}`);
       return { type: 'evalResp', id: msg.id, result: false };
     }
-    const [injected] = await scripting.executeScript({
-      target: { tabId: sender.tab.id!, frameIds: [sender.frameId!] },
-      world: 'MAIN',
-      func: evalSnippets[id as keyof typeof evalSnippets],
-    });
-    return { type: 'evalResp', id: msg.id, result: injected?.result };
+    try {
+      const [injected] = await scripting.executeScript({
+        target: { tabId: sender.tab.id!, frameIds: [sender.frameId!] },
+        world: 'MAIN',
+        func: evalSnippets[id as keyof typeof evalSnippets],
+      });
+      return { type: 'evalResp', id: msg.id, result: injected?.result };
+    } catch {
+      // The frame can be gone (navigated or removed) before the snippet runs.
+      if (globalThis.__DEV__) console.log(`Cookie Oven: eval ${id} failed on ${sender.url}`);
+      return { type: 'evalResp', id: msg.id, result: false };
+    }
   }
   // Results and done get no reply in run 1 (the ledger takes them in run 3).
   if (globalThis.__DEV__) {

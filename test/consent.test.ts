@@ -84,6 +84,12 @@ test('eval with a known snippet id runs that snippet once in the sender frame, m
   assert.deepEqual(reply, { type: 'evalResp', id: 'e1', result: 'fake-result' });
 });
 
+test('eval whose executeScript rejects replies evalResp with result false and does not reject', async () => {
+  const { deps } = fakes(EXT_ID, {}, { failScripts: true });
+  const reply = await handleConsentMessage({ type: 'eval', id: 'e3', snippetId: 'EVAL_TESTCMP_STEP' }, fromContentScript('https://a.example/'), deps);
+  assert.deepEqual(reply, { type: 'evalResp', id: 'e3', result: false });
+});
+
 for (const snippetId of ['EVAL_DOES_NOT_EXIST', 'constructor', '__proto__', 'toString', undefined, '']) {
   test(`eval with the unknown snippet id ${String(snippetId)} replies false and makes no scripting call`, async () => {
     const { calls, deps } = fakes(EXT_ID);
