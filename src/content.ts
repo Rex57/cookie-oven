@@ -1,8 +1,12 @@
 import AutoConsent from '@duckduckgo/autoconsent';
 
+let autoAction: string | null = null; // from the initResp config: 'optOut' rejects, 'optIn' accepts
+
 const consent: AutoConsent = new AutoConsent(async (msg) => {
-  if (msg.type === 'autoconsentDone' && msg.isCosmetic) unlockScroll();
+  // isCosmetic comes from the rule, not the action: only an opt-out of a cosmetic rule is a hide.
+  if (msg.type === 'autoconsentDone' && msg.isCosmetic && autoAction === 'optOut') unlockScroll();
   const reply = await chrome.runtime.sendMessage(msg);
+  if (reply?.type === 'initResp') autoAction = reply.config.autoAction;
   if (reply) await consent.receiveMessageCallback(reply);
 });
 
