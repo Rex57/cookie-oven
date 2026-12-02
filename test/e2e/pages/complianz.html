@@ -12,6 +12,7 @@
   </div>
 </div>
 <script>
+  if (location.search === '?scroll-lock') document.body.style.overflow = 'hidden';
   window.clicks = [];
   for (const button of document.querySelectorAll('.cmplz-btn')) {
     button.addEventListener('click', () => {
