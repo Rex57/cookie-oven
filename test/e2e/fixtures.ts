@@ -1,5 +1,9 @@
 import { test as base, chromium, type BrowserContext, type Page, type Worker } from '@playwright/test';
-import { createServer } from 'node:http';
+import { execFileSync } from 'node:child_process';
+import { createServer, type RequestListener } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -7,18 +11,34 @@ const root = join(import.meta.dirname, '..', '..');
 const dist = join(root, 'dist', 'chromium');
 const pages = join(import.meta.dirname, 'pages');
 
-export const test = base.extend<{ context: BrowserContext; worker: Worker; extensionId: string; server: string; openPopup: () => Promise<Page> }>({
+// Serves test/e2e/pages.
+const pageHandler: RequestListener = async (req, res) => {
+  const name = new URL(req.url ?? '/', 'http://x').pathname.slice(1);
+  try {
+    const body = await readFile(join(pages, name.replace(/[^\w.-]/g, '')));
+    res.writeHead(200, { 'content-type': 'text/html' }).end(body);
+  } catch {
+    res.writeHead(404).end();
+  }
+};
+
+export const test = base.extend<{ context: BrowserContext; worker: Worker; extensionId: string; server: string; facebook: string; openPopup: () => Promise<Page> }>({
   context: async ({}, use) => {
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
-      args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`],
+      // facebook.com resolves to the test server, for the login-site cases.
+      args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`, '--host-resolver-rules=MAP facebook.com 127.0.0.1, MAP *.facebook.com 127.0.0.1'],
+      ignoreHTTPSErrors: true, // the facebook fixture's self-signed certificate
     });
     await use(context);
     await context.close();
   },
   // The extension's service worker: worker.evaluate runs code with the chrome API, as the extension.
   worker: async ({ context }, use) => {
-    await use(context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker')));
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+    // An event before the worker's script has run is lost: wait for its listeners (the bundle takes a moment to start).
+    await worker.evaluate(() => chrome.cookies.onChanged.hasListeners());
+    await use(worker);
   },
   extensionId: async ({ worker }, use) => {
     await use(new URL(worker.url()).host);
@@ -36,18 +56,20 @@ export const test = base.extend<{ context: BrowserContext; worker: Worker; exten
   },
   // Serves test/e2e/pages on 127.0.0.1 at a free port.
   server: async ({}, use) => {
-    const server = createServer(async (req, res) => {
-      const name = new URL(req.url ?? '/', 'http://x').pathname.slice(1);
-      try {
-        const body = await readFile(join(pages, name.replace(/[^\w.-]/g, '')));
-        res.writeHead(200, { 'content-type': 'text/html' }).end(body);
-      } catch {
-        res.writeHead(404).end();
-      }
-    });
+    const server = createServer(pageHandler);
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     const { port } = server.address() as { port: number };
     await use(`http://127.0.0.1:${port}`);
+    server.close();
+  },
+  // Serves test/e2e/pages as https://www.facebook.com:<port> (HSTS preload forces https there), with a self-signed certificate.
+  facebook: async ({}, use) => {
+    const dir = mkdtempSync(join(tmpdir(), 'cookie-oven-tls-'));
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=www.facebook.com', '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem')], { stdio: 'ignore' });
+    const server = createHttpsServer({ key: await readFile(join(dir, 'key.pem')), cert: await readFile(join(dir, 'cert.pem')) }, pageHandler);
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const { port } = server.address() as { port: number };
+    await use(`https://www.facebook.com:${port}`);
     server.close();
   },
 });

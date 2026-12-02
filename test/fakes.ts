@@ -2,6 +2,7 @@
 export function fakes(id = 'cookie-oven-id', saved: Record<string, unknown> = {}, { failWrites = false, failScripts = false } = {}) {
   const calls: string[] = [];
   const injections: unknown[] = [];
+  const removals: unknown[] = [];
   const data: Record<string, unknown> = structuredClone(saved);
   const deps = {
     runtime: { id },
@@ -11,6 +12,13 @@ export function fakes(id = 'cookie-oven-id', saved: Record<string, unknown> = {}
         injections.push(injection);
         if (failScripts) throw new Error('Frame with ID 4 was removed.');
         return [{ documentId: 'd', frameId: 0, result: 'fake-result' }];
+      },
+    },
+    cookies: {
+      remove: async (details: { name: string; url: string; storeId?: string }) => {
+        calls.push('remove');
+        removals.push(details);
+        return { name: details.name, url: details.url, storeId: details.storeId };
       },
     },
     storage: {
@@ -27,5 +35,10 @@ export function fakes(id = 'cookie-oven-id', saved: Record<string, unknown> = {}
       },
     },
   };
-  return { calls, injections, deps: deps as unknown as { runtime: typeof chrome.runtime; scripting: typeof chrome.scripting; storage: typeof chrome.storage } };
+  return {
+    calls,
+    injections,
+    removals,
+    deps: deps as unknown as { runtime: typeof chrome.runtime; scripting: typeof chrome.scripting; cookies: typeof chrome.cookies; storage: typeof chrome.storage },
+  };
 }

@@ -13,7 +13,7 @@ test('the chromium target writes a manifest with the four design limits', () => 
   const m = JSON.parse(readFileSync(join(root, 'dist/chromium/manifest.json'), 'utf8'));
   assert.equal(m.manifest_version, 3);
   assert.deepEqual(m.host_permissions, ['*://*/*']);
-  assert.deepEqual(m.permissions, ['scripting', 'storage']);
+  assert.deepEqual(m.permissions, ['scripting', 'storage', 'cookies']);
   assert.deepEqual(m.content_scripts, [{ matches: ['*://*/*'], js: ['content.js'], all_frames: true, run_at: 'document_start' }]);
   assert.equal(m.web_accessible_resources, undefined);
   assert.equal(m.externally_connectable, undefined);
@@ -35,15 +35,20 @@ test('the --dev build logs answers, hidden pop-ups and refused evals, and turns 
   assert.match(own, /console\.log\(`Cookie Oven: refused eval /);
   assert.match(own, /console\.log\(`Cookie Oven: eval \$\{id\} failed on /);
   assert.match(own, /logs: \{ lifecycle: /);
+  assert.match(own, /console\.log\(`Cookie Oven: deleted \$\{cookie\.name\} on \$\{cookie\.domain\}`\)/);
 });
 
 test('the release build holds no console call of Cookie Oven\'s own code', () => {
   const run = build('--target', 'chromium');
   assert.equal(run.status, 0, run.stderr);
   const own = ownCode(readFileSync(join(root, 'dist/chromium/background.js'), 'utf8'));
-  assert.ok(own.includes('src/consent.ts'));
+  assert.ok(own.includes('src/consent.ts') && own.includes('src/cleanup.ts') && own.includes('src/classifier.ts'));
   assert.doesNotMatch(own, /console\./);
   assert.doesNotMatch(own, /__DEV__/);
+  // D9: the bundle holds the built cookie table, not the raw list.
+  const all = readFileSync(join(root, 'dist/chromium/background.js'), 'utf8');
+  assert.match(all, /_fbp: "marketing"/);
+  assert.doesNotMatch(all, /dataController|retentionPeriod/);
 });
 
 for (const args of [['--target', 'safari'], [], ['--target', 'firefox']]) {
