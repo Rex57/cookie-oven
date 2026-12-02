@@ -9,6 +9,12 @@ export const PRESETS = [
   { id: 'custom', name: 'Custom', label: 'Make your own mix' },
 ] as const;
 
+// D4: the new preset refuses a type the old one allowed, or the answer changes from accept to reject.
+export function isStricter(from: Preset, to: Preset): boolean {
+  const [before, after] = [policyFor(from), policyFor(to)];
+  return [...after.refused].some((t) => !before.refused.has(t)) || (before.answer === 'accept' && after.answer === 'reject');
+}
+
 export function policyFor(preset: Preset): { answer: 'accept' | 'reject'; refused: Set<CookieType> } {
   switch (preset.kind) {
     case 'extra':
