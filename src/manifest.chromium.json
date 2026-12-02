@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Cookie Oven",
+  "version": "0.1.0",
+  "description": "Answers cookie consent pop-ups for you, from one preset.",
+  "permissions": [
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "*://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_start"
+    }
+  ]
+}
