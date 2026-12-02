@@ -64,8 +64,9 @@ let table: CookieTable | undefined;
 // The table argument is for tests with a made-up list.
 export function classify(name: string, domain: string, t: CookieTable = (table ??= loadTable())): CookieClass {
   const host = domain.replace(/^\./, '').toLowerCase();
-  if (LOGIN_SITES.has(getDomainWithoutSuffix(host, { allowPrivateDomains: true }) ?? '') || SESSION_WORD.test(name)) return 'needed';
+  if (LOGIN_SITES.has(getDomainWithoutSuffix(host, { allowPrivateDomains: true }) ?? '')) return 'needed';
   if (t.consent.includes(name) || t.consentPrefixes.some((p) => name.startsWith(p))) return 'consent-tool';
+  if (SESSION_WORD.test(name)) return 'needed';
   if (COMMON_WORDS.has(name.toLowerCase())) return 'unknown'; // a list prefix can cover a common word
   if (Object.hasOwn(t.exact, name)) return t.exact[name];
   if (name.length >= 4) return t.prefixes.find(([p]) => name.startsWith(p))?.[1] ?? 'unknown';

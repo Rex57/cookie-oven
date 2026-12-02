@@ -103,6 +103,20 @@ test('a list prefix over a common word gives that word no delete class (D8)', ()
   for (const name of ['locale', 'LOCALE', 'Locale']) assert.equal(classify(name, 'shop.example', t), 'unknown', name);
 });
 
+// F7: a consent-tool name stays consent-tool even with a session word; a login site still wins.
+const consentFirst: [string, string, string][] = [
+  ['didomi_token', 'www.lemonde.fr', 'consent-tool'],
+  ['sessionid', 'www.djangoproject.com', 'needed'],
+  ['didomi_token', 'google.com', 'needed'],
+];
+for (const [name, domain, want] of consentFirst) {
+  test(`classify ${name} on ${domain} gives ${want} (F7)`, () => assert.equal(classify(name, domain), want));
+}
+
+test('every consent-tool name of the table gives consent-tool on shop.example', () => {
+  for (const n of [...table.consent, ...table.consentPrefixes.map((p) => p + 'x9')]) assert.equal(classify(n, 'shop.example'), 'consent-tool', n);
+});
+
 const COMMON = ['cart', 'lang', 'token', 'login', 'locale', 'session', 'user', 'auth', 'test', 'state'];
 const CONSENT_WORD = /consent|cmp|gdpr|optanon|cookielaw|usprivacy|didomi|^cky-/i;
 const needed = entries.filter((e) => !['Analytics', 'Marketing'].includes(e.category));
