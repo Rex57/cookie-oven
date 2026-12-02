@@ -15,12 +15,13 @@ export type CookieTable = {
 const COMMON_WORDS = new Set(['cart', 'lang', 'token', 'login', 'locale', 'session', 'user', 'auth', 'test', 'state']); // D8
 const CONSENT_WORD = /consent|cmp|gdpr|optanon|cookielaw|usprivacy|didomi|^cky-/i;
 const OPT_OUT_RECORDS = new Set(['usprivacy', 'mtm_consent_removed', 'dtm_gdpr_delete']); // LB3: never reset
+const OPT_OUT_WORD = /optout|opt_out|opt-out|opout/i; // D13: opt-out records are never deleted
 const SESSION_WORD = /sess|auth|token|login|csrf|xsrf|jwt/i; // D10: session names; sess covers session
 // D12: plain-word list names, so common on other sites that they match only on their list host.
 const PLAIN_WORDS = new Set(['data-', 'partner-', 'visitor', 'visitor_id', 'visitor-id', 'uuid', 'version', 'viewer', 'sync', 'hash', 'audit', 'audience', 'Conversion', 'DISPATCHER', 'lantern', 'pluto', 'guest_id', 'personalization_id', '_routing_id', 'CAID']);
 const LOGIN_SITES = new Set(['google', 'youtube', 'facebook', 'instagram', 'x', 'twitter', 'linkedin', 'microsoft', 'live', 'bing', 'yahoo', 'tiktok', 'pinterest', 'reddit', 'amazon', 'apple', 'github', 'messenger', 'threads', 'whatsapp', 'snapchat', 'hubspot']); // LB1, D11
 
-const neverDeletes = (name: string) => COMMON_WORDS.has(name.toLowerCase()) || CONSENT_WORD.test(name);
+const neverDeletes = (name: string) => COMMON_WORDS.has(name.toLowerCase()) || CONSENT_WORD.test(name) || OPT_OUT_WORD.test(name);
 const typeOf = (category: string): CookieType | undefined =>
   category === 'Analytics' ? 'analytics' : category === 'Marketing' ? 'marketing' : undefined;
 // The first host in the list's free-text domain field: "facebook.com (3rd party)" gives facebook.com.
@@ -53,7 +54,7 @@ export function buildCookieTable(list: Record<string, ListEntry[]>): CookieTable
     else table.exact[name] = type;
   }
   for (const e of entries) {
-    if (!CONSENT_WORD.test(e.cookie) || OPT_OUT_RECORDS.has(e.cookie)) continue;
+    if (!CONSENT_WORD.test(e.cookie) || OPT_OUT_RECORDS.has(e.cookie) || OPT_OUT_WORD.test(e.cookie)) continue;
     const names = e.wildcardMatch === '1' ? table.consentPrefixes : table.consent;
     if (!names.includes(e.cookie)) names.push(e.cookie);
   }
@@ -66,7 +67,7 @@ let table: CookieTable | undefined;
 // The table argument is for tests with a made-up list.
 export function classify(name: string, domain: string, t: CookieTable = (table ??= loadTable())): CookieClass {
   const host = domain.replace(/^\./, '').toLowerCase();
-  if (LOGIN_SITES.has(getDomainWithoutSuffix(host, { allowPrivateDomains: true }) ?? '')) return 'needed';
+  if (LOGIN_SITES.has(getDomainWithoutSuffix(host, { allowPrivateDomains: true }) ?? '') || OPT_OUT_WORD.test(name)) return 'needed';
   if (t.consent.includes(name) || t.consentPrefixes.some((p) => name.startsWith(p))) return 'consent-tool';
   if (SESSION_WORD.test(name)) return 'needed';
   if (COMMON_WORDS.has(name.toLowerCase())) return 'unknown'; // a list prefix can cover a common word

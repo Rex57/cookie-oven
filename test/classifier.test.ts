@@ -9,7 +9,7 @@ const entries = Object.values(list).flat();
 // The controller's count at 7786335 (decisions.md), less D12's 20 plain words (17 exact, 3 prefixes; 17 move to the host rules,
 // lantern, CAID and visitor_id have no host); progress.md names each difference.
 test('the cookie table built from the vendored list holds the counted rules', () => {
-  assert.equal(Object.keys(table.exact).filter((n) => n !== '_ga').length, 952);
+  assert.equal(Object.keys(table.exact).filter((n) => n !== '_ga').length, 941); // less D13's 11 opt-out names
   assert.equal(table.exact._ga, 'analytics');
   assert.equal(table.prefixes.length, 115);
   assert.equal(table.onHost.length, 138);
@@ -64,7 +64,7 @@ const cases: [string, string, string][] = [
   ['usprivacy', 'shop.example', 'unknown'],
   ['mtm_consent_removed', 'shop.example', 'unknown'],
   ['dtm_gdpr_delete', '.dotomi.com', 'unknown'],
-  ['_global_lucky_opt_out', 'shop.example', 'unknown'],
+  ['_global_lucky_opt_out', 'shop.example', 'needed'], // D13: an opt-out record
 ];
 for (const [name, domain, want] of cases) {
   test(`classify ${name} on ${domain} gives ${want}`, () => assert.equal(classify(name, domain), want));
@@ -141,6 +141,18 @@ const plainWords: [string, string, string][] = [
 for (const [name, domain, want] of plainWords) {
   test(`classify ${name} on ${domain} gives ${want} (D12)`, () => assert.equal(classify(name, domain), want));
 }
+
+// D13: an opt-out record is never deleted, by the cleanup or the consent reset.
+const OPT_OUT_WORD = /optout|opt_out|opt-out|opout/i;
+for (const name of ['__gpi_optout', 'optimizelyOptOut', '_cs_optout', 'stg_global_opt_out', 'opout', 'dtm_gpc_optout']) {
+  test(`the opt-out record ${name} on shop.example gives needed (D13)`, () => assert.equal(classify(name, 'shop.example'), 'needed'));
+}
+
+test('over all list entries: a name with an opt-out word gives no delete class and is not consent-tool (D13)', () => {
+  const names = entries.filter((e) => OPT_OUT_WORD.test(e.cookie)).map((e) => (e.wildcardMatch === '1' ? e.cookie + 'x9' : e.cookie));
+  assert.ok(names.length >= 13, String(names.length));
+  for (const n of names) assert.ok(!['analytics', 'marketing', 'consent-tool'].includes(classify(n, 'shop.example')), n);
+});
 
 const COMMON = ['cart', 'lang', 'token', 'login', 'locale', 'session', 'user', 'auth', 'test', 'state'];
 const CONSENT_WORD = /consent|cmp|gdpr|optanon|cookielaw|usprivacy|didomi|^cky-/i;
