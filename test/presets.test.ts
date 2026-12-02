@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESETS, policyFor } from '../src/presets.ts';
+import { PRESETS, isStricter, policyFor } from '../src/presets.ts';
 
 test('the four presets, in order, with the names and labels of decision "Presets"', () => {
   assert.deepEqual(
@@ -29,4 +29,28 @@ for (const [name, preset, answer, refused] of cases) {
     assert.equal(policy.answer, answer);
     assert.deepEqual([...policy.refused].sort(), refused);
   });
+}
+
+const P = {
+  extra: { kind: 'extra', analytics: true, marketing: false },
+  ordinary: { kind: 'ordinary', analytics: true, marketing: false },
+  plain: { kind: 'plain', analytics: true, marketing: false },
+  customAnalyticsOff: { kind: 'custom', analytics: false, marketing: true },
+  customBothOff: { kind: 'custom', analytics: false, marketing: false },
+  customBothOn: { kind: 'custom', analytics: true, marketing: true },
+} as const;
+const stricter: [string, keyof typeof P, keyof typeof P, boolean][] = [
+  ['Extra Chocochip to Ordinary', 'extra', 'ordinary', true],
+  ['Ordinary to Plain', 'ordinary', 'plain', true],
+  ['Custom refusing analytics only to Ordinary', 'customAnalyticsOff', 'ordinary', true],
+  ['Ordinary to Custom refusing both', 'ordinary', 'customBothOff', true],
+  ['Extra Chocochip to Custom refusing nothing (accept to reject)', 'extra', 'customBothOn', true],
+  ['Plain to Ordinary', 'plain', 'ordinary', false],
+  ['Ordinary to Extra Chocochip', 'ordinary', 'extra', false],
+  ['Ordinary to Ordinary', 'ordinary', 'ordinary', false],
+  ['Custom to Custom with the same switches', 'customAnalyticsOff', 'customAnalyticsOff', false],
+  ['Custom refusing nothing to Extra Chocochip', 'customBothOn', 'extra', false],
+];
+for (const [name, from, to, want] of stricter) {
+  test(`isStricter: ${name} gives ${want} (D4)`, () => assert.equal(isStricter(P[from], P[to]), want));
 }

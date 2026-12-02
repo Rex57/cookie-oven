@@ -1,0 +1,187 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createCleanup } from '../src/cleanup.ts';
+import { fakes } from './fakes.ts';
+
+const cookie = (c: Partial<chrome.cookies.Cookie>) =>
+  ({ name: '_fbp', value: 'v', domain: '.shop.example', path: '/', secure: false, storeId: '0', hostOnly: false, httpOnly: false, session: false, sameSite: 'lax', ...c }) as chrome.cookies.Cookie;
+const change = (c: Partial<chrome.cookies.Cookie>, removed = false, cause = 'explicit') =>
+  ({ removed, cause, cookie: cookie(c) }) as chrome.cookies.CookieChangeInfo;
+
+for (const cause of ['explicit', 'overwrite', 'expired', 'evicted', 'expired_overwrite']) {
+  test(`a change with removed true (cause ${cause}) makes no call`, async () => {
+    const { calls, deps } = fakes();
+    await createCleanup(deps).onCookieChanged(change({ name: '_fbp' }, true, cause));
+    assert.deepEqual(calls, []);
+  });
+}
+
+test('a refused secure cookie is removed with its storeId and an https URL of its domain without the dot and its path', async () => {
+  const { removals, deps } = fakes();
+  await createCleanup(deps).onCookieChanged(change({ name: '_fbp', domain: '.shop.example', path: '/a/b', secure: true, storeId: '0' }));
+  assert.deepEqual(removals, [{ url: 'https://shop.example/a/b', name: '_fbp', storeId: '0' }]);
+});
+
+test('a refused partitioned cookie is removed with its exact partitionKey, and http when it is not secure', async () => {
+  const { removals, deps } = fakes();
+  const partitionKey = { topLevelSite: 'https://news.example', hasCrossSiteAncestor: true };
+  await createCleanup(deps).onCookieChanged(change({ name: '_fbp', domain: 'ads.example', path: '/', storeId: '1', partitionKey }));
+  assert.deepEqual(removals, [{ url: 'http://ads.example/', name: '_fbp', storeId: '1', partitionKey }]);
+});
+
+const kept: [string, string, string][] = [
+  ['_ga with Ordinary (analytics allowed)', '_ga', 'shop.example'],
+  ['an unknown cookie', 'theme', 'shop.example'],
+  ['c_user on a login site', 'c_user', '.facebook.com'],
+  ['a consent-tool cookie', 'OptanonConsent', 'shop.example'],
+];
+for (const [kind, name, domain] of kept) {
+  test(`${kind} is not removed`, async () => {
+    const { calls, deps } = fakes();
+    await createCleanup(deps).onCookieChanged(change({ name, domain }));
+    assert.ok(!calls.includes('remove'));
+  });
+}
+
+const presets: [string, object, string[]][] = [
+  ['Plain', { kind: 'plain', analytics: true, marketing: false }, ['_fbp', '_ga', '_gid']],
+  ['Extra Chocochip', { kind: 'extra', analytics: true, marketing: false }, []],
+  ['Custom with analytics off, marketing on', { kind: 'custom', analytics: false, marketing: true }, ['_ga', '_gid']],
+];
+for (const [kind, preset, gone] of presets) {
+  test(`with ${kind}, the removed cookies are ${gone.join(', ') || 'none'}`, async () => {
+    const { removals, deps } = fakes(undefined, { preset });
+    const cleanup = createCleanup(deps);
+    for (const name of ['_fbp', '_ga', '_gid', 'theme']) await cleanup.onCookieChanged(change({ name }));
+    assert.deepEqual(removals.map((r: any) => r.name), gone);
+  });
+}
+
+const pauseCases: [string, string[], Partial<chrome.cookies.Cookie>, boolean][] = [
+  ['a refused cookie of a paused site', ['shop.example'], { domain: '.www.shop.example' }, false],
+  ["a refused cookie whose partition's top site is paused", ['news.example'], { domain: 'ads.example', partitionKey: { topLevelSite: 'https://news.example' } }, false],
+  ['a refused cookie of another site, set while a paused site is open', ['news.example'], { domain: '.ads.example' }, true],
+  ['a refused cookie when another site is paused', ['other.example'], { domain: '.shop.example' }, true],
+];
+for (const [kind, paused, c, removed] of pauseCases) {
+  test(`${kind} is ${removed ? '' : 'not '}removed (D5)`, async () => {
+    const { removals, deps } = fakes(undefined, { paused });
+    await createCleanup(deps).onCookieChanged(change({ name: '_fbp', ...c }));
+    assert.equal(removals.length, removed ? 1 : 0);
+  });
+}
+
+test('a refused cookie in the private store (storeId "1") is removed with that storeId', async () => {
+  const { removals, deps } = fakes();
+  await createCleanup(deps).onCookieChanged(change({ name: '_fbp', domain: '.shop.example', storeId: '1' }));
+  assert.deepEqual(removals, [{ url: 'http://shop.example/', name: '_fbp', storeId: '1' }]);
+});
+
+for (const [kind, opts] of [['resolves null', { removeResult: 'null' }], ['rejects', { removeResult: 'reject' }], ['is followed by a read that still finds the cookie', { stillThere: true }]] as const) {
+  test(`a remove that ${kind} ends as a failed delete and onCookieChanged does not reject`, async (t) => {
+    const log = t.mock.method(console, 'log', () => {});
+    globalThis.__DEV__ = true;
+    t.after(() => { globalThis.__DEV__ = undefined; });
+    const { deps } = fakes(undefined, {}, opts);
+    await createCleanup(deps).onCookieChanged(change({ name: '_fbp', domain: '.shop.example' }));
+    assert.deepEqual(log.mock.calls.map((c) => c.arguments.join(' ')), ['Cookie Oven: failed to delete _fbp on .shop.example']);
+  });
+}
+
+const jar = (store: string, cookies: Partial<chrome.cookies.Cookie>[]) => cookies.map((c) => cookie({ storeId: store, ...c }));
+const removed = (removals: unknown[]) => removals.map((r: any) => `${r.name}@${new URL(r.url).hostname}/${r.storeId}${r.partitionKey ? '/partitioned' : ''}`);
+
+test('sweep removes each refused known cookie in two stores and a partitioned one, and no needed, unknown, consent-tool or login-site cookie', async () => {
+  const { removals, deps } = fakes(undefined, {}, {
+    jar: {
+      '0': jar('0', [
+        { name: '_fbp', domain: '.shop.example' },
+        { name: '_fbp', domain: 'ads.example', partitionKey: { topLevelSite: 'https://news.example' } },
+        { name: '_ga', domain: '.shop.example' }, // Ordinary allows analytics
+        { name: 'theme', domain: 'shop.example' },
+        { name: 'PHPSESSID', domain: 'shop.example' },
+        { name: 'OptanonConsent', domain: '.shop.example' },
+        { name: '_fbp', domain: '.facebook.com' },
+        { name: 'c_user', domain: '.facebook.com' },
+      ]),
+      '1': jar('1', [{ name: '_fbp', domain: '.private.example' }]),
+    },
+  });
+  await createCleanup(deps).sweep();
+  assert.deepEqual(removed(removals), ['_fbp@shop.example/0', '_fbp@ads.example/0/partitioned', '_fbp@private.example/1']);
+});
+
+test('sweep skips the cookies of a paused site (D5)', async () => {
+  const { removals, deps } = fakes(undefined, { paused: ['shop.example'] }, { jar: { '0': jar('0', [{ name: '_fbp', domain: '.shop.example' }, { name: '_fbp', domain: '.other.example' }]) } });
+  await createCleanup(deps).sweep();
+  assert.deepEqual(removed(removals), ['_fbp@other.example/0']);
+});
+
+test('resetConsentCookies removes OptanonConsent and cmplz_banner-status in every store, and not usprivacy, a login-site or an unknown cookie', async () => {
+  const { removals, deps } = fakes(undefined, {}, {
+    jar: {
+      '0': jar('0', [
+        { name: 'OptanonConsent', domain: '.shop.example' },
+        { name: 'usprivacy', domain: '.shop.example' },
+        { name: 'OptanonConsent', domain: '.google.com' },
+        { name: 'theme', domain: 'shop.example' },
+        { name: '_fbp', domain: '.shop.example' },
+      ]),
+      '1': jar('1', [{ name: 'cmplz_banner-status', domain: 'blog.example', partitionKey: { topLevelSite: 'https://blog.example' } }]),
+    },
+  });
+  await createCleanup(deps).resetConsentCookies();
+  assert.deepEqual(removed(removals), ['OptanonConsent@shop.example/0', 'cmplz_banner-status@blog.example/1/partitioned']);
+});
+
+test('resetConsentCookies skips a paused site (D5)', async () => {
+  const { removals, deps } = fakes(undefined, { paused: ['shop.example'] }, { jar: { '0': jar('0', [{ name: 'OptanonConsent', domain: '.shop.example' }]) } });
+  await createCleanup(deps).resetConsentCookies();
+  assert.deepEqual(removals, []);
+});
+
+for (const job of ['sweep', 'resetConsentCookies'] as const) {
+  test(`interrupt: a ${job} that stops after its first remove keeps its flag; the next start finishes it and clears the flag`, async () => {
+    const name = job === 'sweep' ? '_fbp' : 'OptanonConsent';
+    const stores = { '0': jar('0', [{ name, domain: '.a.example' }]), '1': jar('1', [{ name, domain: '.b.example' }]) };
+    const first = fakes(undefined, {}, { jar: stores, interruptAfter: 1 });
+    await assert.rejects(createCleanup(first.deps)[job](), /interrupted/);
+    assert.equal(first.removals.length, 1);
+    assert.notDeepEqual(first.session, {});
+
+    const next = fakes(undefined, {}, { jar: stores, session: first.session });
+    await createCleanup(next.deps).resume();
+    assert.deepEqual(removed(next.removals), [`${name}@a.example/0`, `${name}@b.example/1`]);
+    assert.deepEqual(next.session, {});
+  });
+}
+
+test('two sweeps started at once run one after the other; when the second stops after a remove, the flag stays set and the next start finishes it', async () => {
+  const stores = { '0': jar('0', [{ name: '_fbp', domain: '.a.example' }]), '1': jar('1', [{ name: '_fbp', domain: '.b.example' }]) };
+  const f = fakes(undefined, {}, { jar: stores, interruptAfter: 3 }); // the first sweep's 2 removes, then 1 of the second
+  const cleanup = createCleanup(f.deps);
+  const [first, second] = await Promise.allSettled([cleanup.sweep(), cleanup.sweep()]);
+  assert.deepEqual([first.status, second.status], ['fulfilled', 'rejected']);
+  assert.equal(f.removals.length, 3);
+  assert.deepEqual(f.session, { sweepUnfinished: true });
+
+  const next = fakes(undefined, {}, { jar: stores, session: f.session });
+  await createCleanup(next.deps).resume();
+  assert.deepEqual(removed(next.removals), ['_fbp@a.example/0', '_fbp@b.example/1']);
+  assert.deepEqual(next.session, {});
+});
+
+test('a start with no flag runs nothing', async () => {
+  const { calls, deps } = fakes(undefined, {}, { jar: { '0': jar('0', [{ name: '_fbp', domain: '.a.example' }]) } });
+  await createCleanup(deps).resume();
+  assert.deepEqual(calls, ['session.get']);
+});
+
+test('in a development build, a delete logs one line with the name and domain, never the value', async (t) => {
+  const log = t.mock.method(console, 'log', () => {});
+  globalThis.__DEV__ = true;
+  t.after(() => { globalThis.__DEV__ = undefined; });
+  const { deps } = fakes();
+  await createCleanup(deps).onCookieChanged(change({ name: '_fbp', value: 'secret-value', domain: '.shop.example' }));
+  assert.deepEqual(log.mock.calls.map((c) => c.arguments.join(' ')), ['Cookie Oven: deleted _fbp on .shop.example']);
+});

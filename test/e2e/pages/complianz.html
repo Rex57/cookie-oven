@@ -13,6 +13,8 @@
 </div>
 <script>
   if (location.search === '?scroll-lock') document.body.style.overflow = 'hidden';
+  // ?remember: like the real Complianz, a saved answer (its cmplz_banner-status cookie) shows no banner.
+  if (location.search === '?remember' && document.cookie.includes('cmplz_banner-status=')) document.getElementById('cmplz-cookiebanner-container').remove();
   window.clicks = [];
   window.clickTimes = []; // ms since navigation start
   for (const button of document.querySelectorAll('.cmplz-btn')) {

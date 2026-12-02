@@ -3,6 +3,8 @@ import sveltePlugin from 'esbuild-svelte';
 import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import list from '../vendor/open-cookie-database.json' with { type: 'json' };
+import { buildCookieTable } from '../src/classifier.ts';
 
 const TARGETS = ['chromium'];
 const { values } = parseArgs({ options: { target: { type: 'string' }, dev: { type: 'boolean', default: false } } });
@@ -25,7 +27,11 @@ await esbuild.build({
   format: 'iife',
   target: 'chrome120',
   conditions: ['svelte', 'browser'],
-  plugins: [sveltePlugin()],
+  plugins: [
+    sveltePlugin(),
+    // D9: the background ships the built cookie table in place of src/cookie-table.ts, not the raw list.
+    { name: 'cookie-table', setup: (b) => b.onLoad({ filter: /[\\/]src[\\/]cookie-table\.ts$/ }, () => ({ contents: `export default () => (${JSON.stringify(buildCookieTable(list))});` })) },
+  ],
   define: { 'globalThis.__DEV__': String(values.dev) },
   minifySyntax: true, // drops the dev-only branches from a release build
 });
