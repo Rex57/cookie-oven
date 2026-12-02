@@ -57,7 +57,8 @@ Permissions (decision "autoconsent in Manifest V3"): host `*://*/*`, `scripting`
 | storage.local | `totals` | `Counts` = `{ flour, sugar, chocochips, butter, eggs, salt }` | install lifetime |
 | storage.session | `siteCounts` | `Record<site, Counts>` | until the browser closes |
 | storage.session | `seen` | keys `site|cookieName` already counted (the once-per-session rule) | until the browser closes |
-| package | `cookie-table.json` | built from the Open Cookie Database (Apache-2.0) at build time | per release |
+| storage.session | `resetUnfinished`, `sweepUnfinished` | `true` while the consent reset or a sweep runs; the next service-worker start finishes one that is still set | until the job ends |
+| package | the cookie table, bundled into the background script | built from the vendored Open Cookie Database file (Apache-2.0) at build time | per release |
 | package | autoconsent `rules.json` and `compact-rules.json`, bundled into the background script | full rules (about 1.2 MB, 1,712 rules in 18.16.0) for accept; compact rules (about 0.6 MB), filtered by the page URL, for reject (MPL-2.0) | per release |
 
 The Open Cookie Database JSON is vendored in the repo and the build reads it from disk: builds are repeatable and make no network call. A weekly automated pull request bumps autoconsent and the vendored list; the owner publishes a store update by hand about once a month (decision "Rule updates and release rhythm").

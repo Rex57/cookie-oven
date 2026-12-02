@@ -1,14 +1,28 @@
 // Fakes of the chrome API objects the modules take; every call is recorded in `calls`.
 // removeResult: what cookies.remove does ('ok' resolves details, 'null' resolves null, 'reject' rejects); stillThere: a second read finds the cookie.
+// jar: the cookies of each store (getAll gives partitioned ones only with a partitionKey); interruptAfter: after that many removes,
+// every cookies call throws, as when the service worker stops; session: the storage.session data at start.
 export function fakes(
   id = 'cookie-oven-id',
   saved: Record<string, unknown> = {},
-  { failWrites = false, failScripts = false, removeResult = 'ok', stillThere = false } = {},
+  {
+    failWrites = false,
+    failScripts = false,
+    removeResult = 'ok',
+    stillThere = false,
+    jar = {} as Record<string, chrome.cookies.Cookie[]>,
+    interruptAfter = Infinity,
+    session = {} as Record<string, unknown>,
+  } = {},
 ) {
   const calls: string[] = [];
   const injections: unknown[] = [];
   const removals: unknown[] = [];
   const data: Record<string, unknown> = structuredClone(saved);
+  const sessionData: Record<string, unknown> = structuredClone(session);
+  const interrupt = () => {
+    if (removals.length >= interruptAfter) throw new Error('interrupted');
+  };
   const deps = {
     runtime: { id },
     scripting: {
@@ -20,13 +34,23 @@ export function fakes(
       },
     },
     cookies: {
+      getAllCookieStores: async () => {
+        interrupt();
+        return Object.keys(jar).map((id) => ({ id, tabIds: [] }));
+      },
+      getAll: async ({ storeId, partitionKey }: { storeId: string; partitionKey?: object }) => {
+        interrupt();
+        return (jar[storeId] ?? []).filter((c) => !c.partitionKey || partitionKey);
+      },
       remove: async (details: { name: string; url: string; storeId?: string }) => {
+        interrupt();
         calls.push('remove');
         removals.push(details);
         if (removeResult === 'reject') throw new Error('No host permissions for cookies at url');
         return removeResult === 'null' ? null : { name: details.name, url: details.url, storeId: details.storeId };
       },
       get: async (details: { name: string; url: string }) => {
+        interrupt();
         calls.push('cookies.get');
         return stillThere ? { name: details.name, value: 'v', domain: new URL(details.url).hostname, path: '/' } : null;
       },
@@ -43,12 +67,27 @@ export function fakes(
           Object.assign(data, structuredClone(items));
         },
       },
+      session: {
+        get: async (keys: string[]) => {
+          calls.push('session.get');
+          return Object.fromEntries(keys.filter((k) => k in sessionData).map((k) => [k, sessionData[k]]));
+        },
+        set: async (items: Record<string, unknown>) => {
+          calls.push('session.set');
+          Object.assign(sessionData, items);
+        },
+        remove: async (key: string) => {
+          calls.push('session.remove');
+          delete sessionData[key];
+        },
+      },
     },
   };
   return {
     calls,
     injections,
     removals,
+    session: sessionData,
     deps: deps as unknown as { runtime: typeof chrome.runtime; scripting: typeof chrome.scripting; cookies: typeof chrome.cookies; storage: typeof chrome.storage },
   };
 }

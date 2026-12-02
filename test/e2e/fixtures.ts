@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..', '..');
-const dist = join(root, 'dist', 'chromium');
+export const dist = join(root, 'dist', 'chromium');
 const pages = join(import.meta.dirname, 'pages');
 
 // Serves test/e2e/pages.
