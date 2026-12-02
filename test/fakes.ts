@@ -27,5 +27,5 @@ export function fakes(id = 'cookie-oven-id', saved: Record<string, unknown> = {}
       },
     },
   };
-  return { calls, injections, data, deps: deps as unknown as { runtime: typeof chrome.runtime; scripting: typeof chrome.scripting; storage: typeof chrome.storage } };
+  return { calls, injections, deps: deps as unknown as { runtime: typeof chrome.runtime; scripting: typeof chrome.scripting; storage: typeof chrome.storage } };
 }
