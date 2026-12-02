@@ -30,6 +30,9 @@ test('the pause switch names 127.0.0.1; on, it saves the pause and the reloaded 
   const page = await context.newPage();
   await page.goto(`${server}/complianz.html`);
   await expect.poll(() => page.evaluate(() => (window as any).clicks), { timeout: 10_000 }).toEqual(['deny']);
+  const [clickMs] = await page.evaluate(() => (window as any).clickTimes);
+  test.info().annotations.push({ type: 'unpaused click ms', description: String(Math.round(clickMs)) });
+  expect(clickMs).toBeLessThan(2_500); // half the 5 s no-click window below (flake rule: a bound at least 2 times the slowest seen)
   const popup = await openPopup();
   const pause = popup.getByRole('switch', { name: 'Pause on this site: 127.0.0.1' });
   await expect(pause).not.toBeChecked();

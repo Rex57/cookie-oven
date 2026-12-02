@@ -14,9 +14,11 @@
 <script>
   if (location.search === '?scroll-lock') document.body.style.overflow = 'hidden';
   window.clicks = [];
+  window.clickTimes = []; // ms since navigation start
   for (const button of document.querySelectorAll('.cmplz-btn')) {
     button.addEventListener('click', () => {
       window.clicks.push(button.classList.contains('cmplz-deny') ? 'deny' : 'accept');
+      window.clickTimes.push(performance.now());
       document.cookie = 'cmplz_banner-status=dismissed';
       document.getElementById('cmplz-cookiebanner-container').remove();
     });
