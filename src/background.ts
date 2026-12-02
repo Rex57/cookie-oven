@@ -1,7 +1,7 @@
 import { createCleanup } from './cleanup.ts';
 import { handleConsentMessage } from './consent.ts';
-import { isStricter, type Preset } from './presets.ts';
-import { DEFAULT_PRESET } from './settings.ts';
+import { isStricter } from './presets.ts';
+import { withDefaults } from './settings.ts';
 
 const cleanup = createCleanup(chrome);
 
@@ -22,8 +22,7 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
 // D3: a stricter preset runs the consent reset and a sweep again.
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local' || !changes.preset) return;
-  const [from, to] = [changes.preset.oldValue, changes.preset.newValue].map((p) => ({ ...DEFAULT_PRESET, ...(p as Partial<Preset>) }));
-  if (!isStricter(from, to)) return;
+  if (!isStricter(withDefaults(changes.preset.oldValue), withDefaults(changes.preset.newValue))) return;
   await cleanup.resetConsentCookies();
   await cleanup.sweep();
 });
