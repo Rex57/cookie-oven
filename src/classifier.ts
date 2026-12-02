@@ -16,7 +16,7 @@ const COMMON_WORDS = new Set(['cart', 'lang', 'token', 'login', 'locale', 'sessi
 const CONSENT_WORD = /consent|cmp|gdpr|optanon|cookielaw|usprivacy|didomi|^cky-/i;
 const OPT_OUT_RECORDS = new Set(['usprivacy', 'mtm_consent_removed', 'dtm_gdpr_delete']); // LB3: never reset
 const SESSION_WORD = /sess|auth|token|login|csrf|xsrf|jwt/i; // D10: session names; sess covers session
-const LOGIN_SITES = new Set(['google', 'youtube', 'facebook', 'instagram', 'x', 'twitter', 'linkedin', 'microsoft', 'live', 'bing', 'yahoo', 'tiktok', 'pinterest', 'reddit', 'amazon', 'apple', 'github']); // LB1
+const LOGIN_SITES = new Set(['google', 'youtube', 'facebook', 'instagram', 'x', 'twitter', 'linkedin', 'microsoft', 'live', 'bing', 'yahoo', 'tiktok', 'pinterest', 'reddit', 'amazon', 'apple', 'github', 'messenger', 'threads', 'whatsapp', 'snapchat', 'hubspot']); // LB1, D11
 
 const neverDeletes = (name: string) => COMMON_WORDS.has(name.toLowerCase()) || CONSENT_WORD.test(name);
 const typeOf = (category: string): CookieType | undefined =>

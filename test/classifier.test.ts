@@ -24,6 +24,11 @@ const login: [string, string[]][] = [
   ['.instagram.com', ['sessionid', 'ds_user_id', 'ig_did']],
   ['google.de', ['SAPISID']],
   ['m.facebook.com', ['c_user']],
+  ['.messenger.com', ['c_user', 'datr']], // D11
+  ['.threads.net', ['sessionid', 'ds_user_id']],
+  ['.whatsapp.com', ['datr']],
+  ['.snapchat.com', ['sc_at']],
+  ['app.hubspot.com', ['hubspotapi']],
 ];
 for (const [domain, names] of login) {
   test(`the login cookies on ${domain} give needed (LB1)`, () => {
@@ -33,6 +38,7 @@ for (const [domain, names] of login) {
 
 const cases: [string, string, string][] = [
   ['_fbp', 'shop.example', 'marketing'],
+  ['hubspotutk', 'shop.example', 'marketing'],
   ['_ga', 'shop.example', 'analytics'],
   ['_ga_ABC123', '.shop.example', 'analytics'],
   ['_gid', 'shop.example', 'analytics'],
