@@ -1,4 +1,4 @@
-import { test as base, chromium, type BrowserContext, type Worker } from '@playwright/test';
+import { test as base, chromium, type BrowserContext, type Page, type Worker } from '@playwright/test';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -7,7 +7,7 @@ const root = join(import.meta.dirname, '..', '..');
 const dist = join(root, 'dist', 'chromium');
 const pages = join(import.meta.dirname, 'pages');
 
-export const test = base.extend<{ context: BrowserContext; worker: Worker; extensionId: string; server: string }>({
+export const test = base.extend<{ context: BrowserContext; worker: Worker; extensionId: string; server: string; openPopup: () => Promise<Page> }>({
   context: async ({}, use) => {
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
@@ -22,6 +22,17 @@ export const test = base.extend<{ context: BrowserContext; worker: Worker; exten
   },
   extensionId: async ({ worker }, use) => {
     await use(new URL(worker.url()).host);
+  },
+  // Opens the popup page in an inactive tab, so the active tab of the window stays the test page (Playwright cannot click the toolbar icon).
+  openPopup: async ({ context, worker, extensionId }, use) => {
+    await use(async () => {
+      const [page] = await Promise.all([
+        context.waitForEvent('page'),
+        worker.evaluate((url) => chrome.tabs.create({ url, active: false }), `chrome-extension://${extensionId}/popup.html`),
+      ]);
+      await page.waitForLoadState();
+      return page;
+    });
   },
   // Serves test/e2e/pages on 127.0.0.1 at a free port.
   server: async ({}, use) => {

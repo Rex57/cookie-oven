@@ -3,6 +3,10 @@
   "name": "Cookie Oven",
   "version": "0.1.0",
   "description": "Answers cookie consent pop-ups for you, from one preset.",
+  "action": {
+    "default_title": "Cookie Oven",
+    "default_popup": "popup.html"
+  },
   "permissions": [
     "scripting",
     "storage"
