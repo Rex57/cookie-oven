@@ -1,0 +1,71 @@
+import { getDomainWithoutSuffix } from 'tldts';
+import loadTable from './cookie-table.ts';
+import type { CookieType } from './presets.ts';
+
+export type CookieClass = CookieType | 'consent-tool' | 'needed' | 'unknown';
+type ListEntry = { cookie: string; category: string; domain: string; wildcardMatch: string };
+export type CookieTable = {
+  exact: Record<string, CookieType>; // names of 4+ characters, and _ga
+  prefixes: [prefix: string, type: CookieType][]; // 4+ characters
+  short: [name: string, host: string, type: CookieType][]; // names under 4 characters, on their list host only (LB2)
+  consent: string[];
+  consentPrefixes: string[];
+};
+
+const COMMON_WORDS = new Set(['cart', 'lang', 'token', 'login', 'locale', 'session', 'user', 'auth', 'test', 'state']); // D8
+const CONSENT_WORD = /consent|cmp|gdpr|optanon|cookielaw|usprivacy|didomi|^cky-/i;
+const OPT_OUT_RECORDS = new Set(['usprivacy', 'mtm_consent_removed', 'dtm_gdpr_delete']); // LB3: never reset
+const LOGIN_SITES = new Set(['google', 'youtube', 'facebook', 'instagram', 'x', 'twitter', 'linkedin', 'microsoft', 'live', 'bing', 'yahoo', 'tiktok', 'pinterest', 'reddit', 'amazon', 'apple', 'github']); // LB1
+
+const neverDeletes = (name: string) => COMMON_WORDS.has(name.toLowerCase()) || CONSENT_WORD.test(name);
+const typeOf = (category: string): CookieType | undefined =>
+  category === 'Analytics' ? 'analytics' : category === 'Marketing' ? 'marketing' : undefined;
+// The first host in the list's free-text domain field: "facebook.com (3rd party)" gives facebook.com.
+const hostOf = (domain: string) => /^\s*\.?([a-z0-9-]+(?:\.[a-z0-9-]+)+)\b/.exec(domain.toLowerCase())?.[1];
+
+// Build time: the Open Cookie Database file (category name to entries) to the rules classify reads.
+export function buildCookieTable(list: Record<string, ListEntry[]>): CookieTable {
+  const entries = Object.values(list).flat();
+  const needed = entries.filter((e) => !typeOf(e.category));
+  const neededPrefixes = needed.filter((e) => e.wildcardMatch === '1').map((e) => e.cookie);
+  // A rule never covers a needed name: equal to one, under a needed prefix, or (as a prefix) over a needed name.
+  const coversNeeded = (name: string, prefix: boolean) =>
+    neededPrefixes.some((p) => name.startsWith(p)) || needed.some((e) => e.cookie === name || (prefix && e.cookie.startsWith(name)));
+  const rules = new Map<string, CookieType>();
+  for (const { cookie: name, category, domain, wildcardMatch } of entries) {
+    const type = typeOf(category);
+    const prefix = wildcardMatch === '1';
+    const short = name.length < 4 && name !== '_ga';
+    if (!type || (short && prefix) || neverDeletes(name) || coversNeeded(name, prefix)) continue;
+    const host = short ? hostOf(domain) : '';
+    if (host === undefined) continue; // a short name with no host is never a delete class (LB2)
+    const key = JSON.stringify([prefix, name, host]);
+    rules.set(key, type);
+  }
+  const table: CookieTable = { exact: {}, prefixes: [], short: [], consent: [], consentPrefixes: [] };
+  for (const [key, type] of rules) {
+    const [prefix, name, host] = JSON.parse(key) as [boolean, string, string];
+    if (host) table.short.push([name, host, type]);
+    else if (prefix) table.prefixes.push([name, type]);
+    else table.exact[name] = type;
+  }
+  for (const e of entries) {
+    if (!CONSENT_WORD.test(e.cookie) || OPT_OUT_RECORDS.has(e.cookie)) continue;
+    const names = e.wildcardMatch === '1' ? table.consentPrefixes : table.consent;
+    if (!names.includes(e.cookie)) names.push(e.cookie);
+  }
+  return table;
+}
+
+let table: CookieTable | undefined;
+
+// Run time: the class of one cookie, by name (case-sensitive) and the cookie's domain.
+export function classify(name: string, domain: string): CookieClass {
+  const t = (table ??= loadTable());
+  const host = domain.replace(/^\./, '').toLowerCase();
+  if (LOGIN_SITES.has(getDomainWithoutSuffix(host) ?? '')) return 'needed';
+  if (t.consent.includes(name) || t.consentPrefixes.some((p) => name.startsWith(p))) return 'consent-tool';
+  if (Object.hasOwn(t.exact, name)) return t.exact[name];
+  if (name.length >= 4) return t.prefixes.find(([p]) => name.startsWith(p))?.[1] ?? 'unknown';
+  return t.short.find(([n, h]) => n === name && (host === h || host.endsWith('.' + h)))?.[2] ?? 'unknown';
+}

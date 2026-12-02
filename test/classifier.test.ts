@@ -1,0 +1,97 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import list from '../vendor/open-cookie-database.json' with { type: 'json' };
+import { buildCookieTable, classify } from '../src/classifier.ts';
+
+const table = buildCookieTable(list);
+const entries = Object.values(list).flat();
+
+// The controller's count at 7786335 (decisions.md); progress.md of T-1 names each difference.
+test('the cookie table built from the vendored list holds the counted rules', () => {
+  assert.equal(Object.keys(table.exact).filter((n) => n !== '_ga').length, 969);
+  assert.equal(table.exact._ga, 'analytics');
+  assert.equal(table.prefixes.length, 118);
+  assert.equal(table.short.length, 121);
+  assert.equal(new Set([...table.consent, ...table.consentPrefixes]).size, 97);
+});
+
+const login: [string, string[]][] = [
+  ['google.com', ['HSID', 'SSID', 'APISID', 'SAPISID', 'LSID', 'SIDCC', '__Secure-1PSID', '__Secure-3PSID', '__Secure-1PAPISID', '__Secure-3PAPISID', '__Secure-1PSIDCC', '__Secure-3PSIDCC', '__Secure-1PSIDTS', '__Secure-3PSIDTS']],
+  ['.facebook.com', ['c_user', 'datr', 'fr']],
+  ['twitter.com', ['auth_token', 'twid', '_twitter_sess']],
+  ['.x.com', ['auth_token', 'twid', '_twitter_sess']],
+  ['www.linkedin.com', ['bcookie', 'bscookie', 'lidc']],
+  ['.instagram.com', ['sessionid', 'ds_user_id', 'ig_did']],
+  ['google.de', ['SAPISID']],
+  ['m.facebook.com', ['c_user']],
+];
+for (const [domain, names] of login) {
+  test(`the login cookies on ${domain} give needed (LB1)`, () => {
+    for (const name of names) assert.equal(classify(name, domain), 'needed', name);
+  });
+}
+
+const cases: [string, string, string][] = [
+  ['_fbp', 'shop.example', 'marketing'],
+  ['_ga', 'shop.example', 'analytics'],
+  ['_ga_ABC123', '.shop.example', 'analytics'],
+  ['_gid', 'shop.example', 'analytics'],
+  ['IDE', '.doubleclick.net', 'marketing'],
+  ['IDE', 'ad.doubleclick.net', 'marketing'],
+  ['IDE', 'shop.example', 'unknown'],
+  ['IDE', 'notdoubleclick.net', 'unknown'],
+  ['ide', '.doubleclick.net', 'unknown'],
+  ['PHPSESSID', 'shop.example', 'unknown'],
+  ['sticky_session', 'shop.example', 'unknown'],
+  ['gcl', 'shop.example', 'unknown'],
+  ['OptanonConsent', 'shop.example', 'consent-tool'],
+  ['euconsent-v2', 'shop.example', 'consent-tool'],
+  ['cookieyes-consent', 'shop.example', 'consent-tool'],
+  ['cmplz_banner-status', 'shop.example', 'consent-tool'],
+  ['usprivacy', 'shop.example', 'unknown'],
+  ['mtm_consent_removed', 'shop.example', 'unknown'],
+  ['dtm_gdpr_delete', '.dotomi.com', 'unknown'],
+  ['_global_lucky_opt_out', 'shop.example', 'unknown'],
+];
+for (const [name, domain, want] of cases) {
+  test(`classify ${name} on ${domain} gives ${want}`, () => assert.equal(classify(name, domain), want));
+}
+
+test('buildCookieTable keeps no rule under or over a needed prefix', () => {
+  const t = buildCookieTable({
+    Example: [
+      { cookie: 'sess_', category: 'Necessary', domain: '', wildcardMatch: '1' },
+      { cookie: 'sess_track', category: 'Marketing', domain: '', wildcardMatch: '0' },
+      { cookie: 'sess', category: 'Analytics', domain: '', wildcardMatch: '1' },
+      { cookie: 'trackme', category: 'Marketing', domain: '', wildcardMatch: '0' },
+    ],
+  });
+  assert.deepEqual(t.exact, { trackme: 'marketing' });
+  assert.deepEqual(t.prefixes, []);
+});
+
+const COMMON = ['cart', 'lang', 'token', 'login', 'locale', 'session', 'user', 'auth', 'test', 'state'];
+const CONSENT_WORD = /consent|cmp|gdpr|optanon|cookielaw|usprivacy|didomi|^cky-/i;
+const needed = entries.filter((e) => !['Analytics', 'Marketing'].includes(e.category));
+const underNeeded = (name: string) => needed.some((e) => e.cookie === name || (e.wildcardMatch === '1' && name.startsWith(e.cookie)));
+
+test('no rule of the table is a common word, has a consent-tool word, or is a needed name', () => {
+  const rules = [...Object.keys(table.exact), ...table.prefixes.map(([p]) => p), ...table.short.map(([n]) => n)];
+  for (const n of rules) {
+    assert.ok(!COMMON.includes(n.toLowerCase()), n);
+    assert.ok(!CONSENT_WORD.test(n), n);
+    assert.ok(!underNeeded(n), n);
+  }
+  // A prefix rule must not cover a needed name either.
+  for (const [p] of table.prefixes) assert.ok(!needed.some((e) => e.cookie.startsWith(p)), p);
+});
+
+test('over all list entries: a common word, a consent-tool word or a needed name never gives a delete class', () => {
+  const probes = [
+    ...COMMON.flatMap((w) => [w, w.toUpperCase()]),
+    ...entries.filter((e) => CONSENT_WORD.test(e.cookie)).map((e) => e.cookie),
+    ...needed.map((e) => (e.wildcardMatch === '1' ? e.cookie + 'x1' : e.cookie)),
+  ];
+  const domains = ['shop.example', ...new Set(entries.map((e) => /^\s*\.?([a-z0-9-]+(?:\.[a-z0-9-]+)+)/.exec(e.domain.toLowerCase())?.[1]).filter((h) => h !== undefined))];
+  for (const n of probes) for (const d of domains) assert.ok(!['analytics', 'marketing'].includes(classify(n, d)), `${n} on ${d}`);
+});
