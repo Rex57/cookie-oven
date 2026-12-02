@@ -24,6 +24,9 @@ const login: [string, string[]][] = [
   ['.instagram.com', ['sessionid', 'ds_user_id', 'ig_did']],
   ['google.de', ['SAPISID']],
   ['m.facebook.com', ['c_user']],
+  ['.google.co.uk', ['HSID']], // F6: two-part country suffixes
+  ['.google.com.au', ['SAPISID']],
+  ['.facebook.co.uk', ['c_user']],
   ['.messenger.com', ['c_user', 'datr']], // D11
   ['.threads.net', ['sessionid', 'ds_user_id']],
   ['.whatsapp.com', ['datr']],
