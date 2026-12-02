@@ -31,7 +31,7 @@ export function createCleanup({ cookies, storage }: Deps) {
 
   // Every cookie of every store, partitioned ones included; the storage.session flag stays set until the job ends,
   // so the next service-worker start finishes an interrupted one (decision "Cleanup prior art").
-  async function run(job: Job, classesFor: (preset: Parameters<typeof policyFor>[0]) => Set<string>) {
+  async function runOnce(job: Job, classesFor: (preset: Parameters<typeof policyFor>[0]) => Set<string>) {
     await storage.session.set({ [job]: true });
     const { preset, paused } = await readSettings(storage);
     const classes = classesFor(preset);
@@ -40,6 +40,11 @@ export function createCleanup({ cookies, storage }: Deps) {
     }
     await storage.session.remove(job);
   }
+
+  // One run of a job at a time: a second call waits for the first, so one flag stands for one run.
+  const runs: Partial<Record<Job, Promise<void>>> = {};
+  const run = (job: Job, classesFor: Parameters<typeof runOnce>[1]) =>
+    (runs[job] = (runs[job] ?? Promise.resolve()).catch(() => {}).then(() => runOnce(job, classesFor)));
 
   const sweep = () => run('sweepUnfinished', (preset) => policyFor(preset).refused);
   const resetConsentCookies = () => run('resetUnfinished', () => new Set(['consent-tool']));

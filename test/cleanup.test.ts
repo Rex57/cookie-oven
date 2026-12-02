@@ -156,6 +156,21 @@ for (const job of ['sweep', 'resetConsentCookies'] as const) {
   });
 }
 
+test('two sweeps started at once run one after the other; when the second stops after a remove, the flag stays set and the next start finishes it', async () => {
+  const stores = { '0': jar('0', [{ name: '_fbp', domain: '.a.example' }]), '1': jar('1', [{ name: '_fbp', domain: '.b.example' }]) };
+  const f = fakes(undefined, {}, { jar: stores, interruptAfter: 3 }); // the first sweep's 2 removes, then 1 of the second
+  const cleanup = createCleanup(f.deps);
+  const [first, second] = await Promise.allSettled([cleanup.sweep(), cleanup.sweep()]);
+  assert.deepEqual([first.status, second.status], ['fulfilled', 'rejected']);
+  assert.equal(f.removals.length, 3);
+  assert.deepEqual(f.session, { sweepUnfinished: true });
+
+  const next = fakes(undefined, {}, { jar: stores, session: f.session });
+  await createCleanup(next.deps).resume();
+  assert.deepEqual(removed(next.removals), ['_fbp@a.example/0', '_fbp@b.example/1']);
+  assert.deepEqual(next.session, {});
+});
+
 test('a start with no flag runs nothing', async () => {
   const { calls, deps } = fakes(undefined, {}, { jar: { '0': jar('0', [{ name: '_fbp', domain: '.a.example' }]) } });
   await createCleanup(deps).resume();
