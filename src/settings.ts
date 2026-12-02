@@ -8,6 +8,11 @@ export async function readSettings(storage: Pick<typeof chrome.storage, 'local'>
   return { preset: { ...DEFAULT_PRESET, ...(preset as Partial<Preset>) }, paused: (paused as string[]) ?? [] };
 }
 
+export async function setPaused(storage: Pick<typeof chrome.storage, 'local'>, site: string, on: boolean) {
+  const others = (await readSettings(storage)).paused.filter((s) => s !== site);
+  await storage.local.set({ paused: on ? [...others, site] : others });
+}
+
 export async function setPreset(storage: Pick<typeof chrome.storage, 'local'>, preset: Preset) {
   await storage.local.set({ preset });
 }

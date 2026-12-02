@@ -55,6 +55,26 @@ for (const preset of [
   });
 }
 
+const pausedFrames: [string, string, string][] = [
+  ['the top frame of a paused site', 'https://example.com/', 'https://example.com/'],
+  ['a subdomain of a paused site', 'https://shop.example.com/a', 'https://shop.example.com/a'],
+  ['a frame of another domain inside a paused site', 'https://www.example.com/', 'https://consent.cmp-vendor.net/frame'],
+];
+for (const [kind, tabUrl, frameUrl] of pausedFrames) {
+  test(`init from ${kind} gets enabled false`, async () => {
+    const { deps } = fakes(EXT_ID, { paused: ['example.com'] });
+    const sender = { id: EXT_ID, url: frameUrl, frameId: frameUrl === tabUrl ? 0 : 3, tab: { id: 7, url: tabUrl } as chrome.tabs.Tab };
+    const reply = (await handleConsentMessage({ type: 'init' }, sender, deps)) as any;
+    assert.equal(reply.config.enabled, false);
+  });
+}
+
+test('init from a tab on another site gets enabled true', async () => {
+  const { deps } = fakes(EXT_ID, { paused: ['example.com'] });
+  const reply = (await handleConsentMessage({ type: 'init' }, fromContentScript('https://example.org/'), deps)) as any;
+  assert.equal(reply.config.enabled, true);
+});
+
 const badSenders: [string, chrome.runtime.MessageSender][] = [
   ['another extension', { id: 'other-extension', url: 'https://a.example/', frameId: 0, tab: { id: 7 } as chrome.tabs.Tab }],
   ['no sender id', { url: 'https://a.example/', frameId: 0, tab: { id: 7 } as chrome.tabs.Tab }],

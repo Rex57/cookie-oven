@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readSettings, setPreset } from '../src/settings.ts';
+import { readSettings, setPaused, setPreset } from '../src/settings.ts';
 import { fakes } from './fakes.ts';
 
 test('empty storage: Ordinary and no paused site (D4)', async () => {
@@ -25,4 +25,24 @@ test('a failed write rejects with its error and keeps the preset from before', a
   const { deps } = fakes(undefined, { preset: { kind: 'extra', analytics: true, marketing: false } }, { failWrites: true });
   await assert.rejects(setPreset(deps.storage, { kind: 'plain', analytics: true, marketing: false }), /QUOTA_BYTES/);
   assert.equal((await readSettings(deps.storage)).preset.kind, 'extra');
+});
+
+test('pausing a site twice keeps one entry', async () => {
+  const { deps } = fakes();
+  await setPaused(deps.storage, 'example.com', true);
+  await setPaused(deps.storage, 'example.com', true);
+  assert.deepEqual((await readSettings(deps.storage)).paused, ['example.com']);
+});
+
+test('turning the pause off removes that site and keeps the others', async () => {
+  const { deps } = fakes(undefined, { paused: ['a.example', 'example.com', 'b.example'] });
+  await setPaused(deps.storage, 'example.com', false);
+  assert.deepEqual((await readSettings(deps.storage)).paused, ['a.example', 'b.example']);
+});
+
+test('a failed pause write rejects and keeps the paused sites from before', async () => {
+  const { deps } = fakes(undefined, { paused: ['a.example'] }, { failWrites: true });
+  await assert.rejects(setPaused(deps.storage, 'example.com', true), /QUOTA_BYTES/);
+  await assert.rejects(setPaused(deps.storage, 'a.example', false), /QUOTA_BYTES/);
+  assert.deepEqual((await readSettings(deps.storage)).paused, ['a.example']);
 });
