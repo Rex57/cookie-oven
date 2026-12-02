@@ -91,6 +91,12 @@ for (const [name, domain] of sessions) {
   test(`the session name ${name} on ${domain} gives needed (D10)`, () => assert.equal(classify(name, domain), 'needed'));
 }
 
+test('a list prefix over a common word gives that word no delete class (D8)', () => {
+  const t = buildCookieTable({ Example: [{ cookie: 'loca', category: 'Marketing', domain: '', wildcardMatch: '1' }] });
+  assert.equal(classify('localTracker', 'shop.example', t), 'marketing');
+  for (const name of ['locale', 'LOCALE', 'Locale']) assert.equal(classify(name, 'shop.example', t), 'unknown', name);
+});
+
 const COMMON = ['cart', 'lang', 'token', 'login', 'locale', 'session', 'user', 'auth', 'test', 'state'];
 const CONSENT_WORD = /consent|cmp|gdpr|optanon|cookielaw|usprivacy|didomi|^cky-/i;
 const needed = entries.filter((e) => !['Analytics', 'Marketing'].includes(e.category));

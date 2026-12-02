@@ -61,11 +61,12 @@ export function buildCookieTable(list: Record<string, ListEntry[]>): CookieTable
 let table: CookieTable | undefined;
 
 // Run time: the class of one cookie, by name (case-sensitive) and the cookie's domain.
-export function classify(name: string, domain: string): CookieClass {
-  const t = (table ??= loadTable());
+// The table argument is for tests with a made-up list.
+export function classify(name: string, domain: string, t: CookieTable = (table ??= loadTable())): CookieClass {
   const host = domain.replace(/^\./, '').toLowerCase();
   if (LOGIN_SITES.has(getDomainWithoutSuffix(host) ?? '') || SESSION_WORD.test(name)) return 'needed';
   if (t.consent.includes(name) || t.consentPrefixes.some((p) => name.startsWith(p))) return 'consent-tool';
+  if (COMMON_WORDS.has(name.toLowerCase())) return 'unknown'; // a list prefix can cover a common word
   if (Object.hasOwn(t.exact, name)) return t.exact[name];
   if (name.length >= 4) return t.prefixes.find(([p]) => name.startsWith(p))?.[1] ?? 'unknown';
   return t.short.find(([n, h]) => n === name && (host === h || host.endsWith('.' + h)))?.[2] ?? 'unknown';
