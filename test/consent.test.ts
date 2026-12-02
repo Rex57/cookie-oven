@@ -99,6 +99,19 @@ for (const snippetId of ['EVAL_DOES_NOT_EXIST', 'constructor', '__proto__', 'toS
   });
 }
 
+for (const [kind, hidLines] of [['extra', 0], ['ordinary', 1]] as const) {
+  test(`in a development build with ${kind} saved, a cosmetic done message logs ${hidLines} "hid" line`, async (t) => {
+    const log = t.mock.method(console, 'log', () => {});
+    globalThis.__DEV__ = true;
+    t.after(() => { globalThis.__DEV__ = undefined; });
+    const { deps } = fakes(EXT_ID, { preset: { kind, analytics: true, marketing: false } });
+    const done = { type: 'autoconsentDone', cmp: 'airtrfx', isCosmetic: true };
+    assert.equal(await handleConsentMessage(done, fromContentScript('https://a.example/'), deps), undefined);
+    const lines = log.mock.calls.map((c) => String(c.arguments[0]));
+    assert.equal(lines.filter((l) => l.startsWith('Cookie Oven: hid airtrfx pop-up')).length, hidLines);
+  });
+}
+
 const badSenders: [string, chrome.runtime.MessageSender][] = [
   ['another extension', { id: 'other-extension', url: 'https://a.example/', frameId: 0, tab: { id: 7 } as chrome.tabs.Tab }],
   ['no sender id', { url: 'https://a.example/', frameId: 0, tab: { id: 7 } as chrome.tabs.Tab }],

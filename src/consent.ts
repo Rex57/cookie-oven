@@ -60,7 +60,8 @@ export async function handleConsentMessage(
   if (globalThis.__DEV__) {
     if (msg.type === 'optOutResult' || msg.type === 'optInResult') {
       console.log(`Cookie Oven: ${msg.cmp} ${msg.type === 'optInResult' ? 'accept' : 'reject'}${msg.result ? '' : ' failed'} on ${sender.url}`);
-    } else if (msg.type === 'autoconsentDone' && msg.isCosmetic) {
+    } else if (msg.type === 'autoconsentDone' && msg.isCosmetic && policyFor((await readSettings(storage)).preset).answer === 'reject') {
+      // isCosmetic comes from the rule: after an accept click the pop-up was answered, not hidden.
       console.log(`Cookie Oven: hid ${msg.cmp} pop-up on ${sender.url}`);
     } else if (msg.type === 'autoconsentError') {
       console.log(`Cookie Oven: error on ${sender.url}`, msg.details);
