@@ -63,3 +63,7 @@ _Avoid_: purchase, selection
 **Paused site**:
 A site where the user turned Cookie Oven off: no pop-up answer and no cleanup there. Its cookie shows broken in two.
 _Avoid_: whitelisted site, allowlisted site, disabled site
+
+**Login site**:
+A site where people log in, such as Google or Facebook. Cookie Oven never deletes a cookie of a login site, because the cookie list marks some login cookies as tracking.
+_Avoid_: trusted site, safe site
