@@ -13,7 +13,7 @@ type Deps = {
 
 // Answers one autoconsent content-script message; undefined means no reply.
 export async function handleConsentMessage(
-  msg: { type: string; id?: string; code?: string; snippetId?: string; cmp?: string; result?: boolean; isCosmetic?: boolean },
+  msg: { type: string; id?: string; code?: string; snippetId?: string; cmp?: string; result?: boolean; isCosmetic?: boolean; details?: unknown },
   sender: chrome.runtime.MessageSender,
   { runtime, scripting, storage }: Deps,
 ) {
@@ -62,6 +62,8 @@ export async function handleConsentMessage(
       console.log(`Cookie Oven: ${msg.cmp} ${msg.type === 'optInResult' ? 'accept' : 'reject'}${msg.result ? '' : ' failed'} on ${sender.url}`);
     } else if (msg.type === 'autoconsentDone' && msg.isCosmetic) {
       console.log(`Cookie Oven: hid ${msg.cmp} pop-up on ${sender.url}`);
+    } else if (msg.type === 'autoconsentError') {
+      console.log(`Cookie Oven: error on ${sender.url}`, msg.details);
     }
   }
 }

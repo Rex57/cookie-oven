@@ -31,6 +31,7 @@ test('the --dev build logs answers, hidden pop-ups and refused evals, and turns 
   assert.ok(own.includes('src/consent.ts'));
   assert.match(own, /console\.log\(`Cookie Oven: \$\{msg\.cmp\} /);
   assert.match(own, /console\.log\(`Cookie Oven: hid /);
+  assert.match(own, /console\.log\(`Cookie Oven: error on \$\{sender\.url\}`, msg\.details\)/);
   assert.match(own, /console\.log\(`Cookie Oven: refused eval /);
   assert.match(own, /console\.log\(`Cookie Oven: eval \$\{id\} failed on /);
   assert.match(own, /logs: \{ lifecycle: /);
