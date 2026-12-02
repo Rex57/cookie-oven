@@ -1,13 +1,15 @@
 // Fakes of the chrome API objects the modules take; every call is recorded in `calls`.
 export function fakes(id = 'cookie-oven-id', saved: Record<string, unknown> = {}, { failWrites = false } = {}) {
   const calls: string[] = [];
+  const injections: unknown[] = [];
   const data: Record<string, unknown> = structuredClone(saved);
   const deps = {
     runtime: { id },
     scripting: {
       executeScript: async (injection: unknown) => {
         calls.push('executeScript');
-        return [{ documentId: 'd', frameId: 0, result: true, injection }];
+        injections.push(injection);
+        return [{ documentId: 'd', frameId: 0, result: 'fake-result' }];
       },
     },
     storage: {
@@ -24,5 +26,5 @@ export function fakes(id = 'cookie-oven-id', saved: Record<string, unknown> = {}
       },
     },
   };
-  return { calls, data, deps: deps as unknown as { runtime: typeof chrome.runtime; scripting: typeof chrome.scripting; storage: typeof chrome.storage } };
+  return { calls, injections, data, deps: deps as unknown as { runtime: typeof chrome.runtime; scripting: typeof chrome.scripting; storage: typeof chrome.storage } };
 }

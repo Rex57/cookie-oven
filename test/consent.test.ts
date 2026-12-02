@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeRules } from '@duckduckgo/autoconsent';
+import { decodeRules, evalSnippets } from '@duckduckgo/autoconsent';
 import { handleConsentMessage } from '../src/consent.ts';
 import { fakes } from './fakes.ts';
 
@@ -74,6 +74,24 @@ test('init from a tab on another site gets enabled true', async () => {
   const reply = (await handleConsentMessage({ type: 'init' }, fromContentScript('https://example.org/'), deps)) as any;
   assert.equal(reply.config.enabled, true);
 });
+
+test('eval with a known snippet id runs that snippet once in the sender frame, main world, and replies with its result', async () => {
+  const { calls, injections, deps } = fakes(EXT_ID);
+  const sender = { id: EXT_ID, url: 'https://a.example/frame', frameId: 4, tab: { id: 9, url: 'https://a.example/' } as chrome.tabs.Tab };
+  const reply = await handleConsentMessage({ type: 'eval', id: 'e1', code: 'ignored()', snippetId: 'EVAL_TESTCMP_STEP' }, sender, deps);
+  assert.deepEqual(calls, ['executeScript']);
+  assert.deepEqual(injections, [{ target: { tabId: 9, frameIds: [4] }, world: 'MAIN', func: evalSnippets.EVAL_TESTCMP_STEP }]);
+  assert.deepEqual(reply, { type: 'evalResp', id: 'e1', result: 'fake-result' });
+});
+
+for (const snippetId of ['EVAL_DOES_NOT_EXIST', 'constructor', '__proto__', 'toString', undefined, '']) {
+  test(`eval with the unknown snippet id ${String(snippetId)} replies false and makes no scripting call`, async () => {
+    const { calls, deps } = fakes(EXT_ID);
+    const reply = await handleConsentMessage({ type: 'eval', id: 'e2', code: 'alert(1)', snippetId } as any, fromContentScript('https://a.example/'), deps);
+    assert.deepEqual(reply, { type: 'evalResp', id: 'e2', result: false });
+    assert.deepEqual(calls, []);
+  });
+}
 
 const badSenders: [string, chrome.runtime.MessageSender][] = [
   ['another extension', { id: 'other-extension', url: 'https://a.example/', frameId: 0, tab: { id: 7 } as chrome.tabs.Tab }],
