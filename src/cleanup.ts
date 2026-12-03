@@ -31,8 +31,9 @@ export function createCleanup({ cookies, storage }: Deps) {
     const sites = [cookie.domain, cookie.partitionKey?.topLevelSite].filter((s) => s !== undefined).map(siteOf);
     if (sites.some((s) => paused.includes(s)) || !(await remove(cookie))) return;
     // D3: a confirmed tracker delete counts for the cookie's site, or its partition's top site; a failed record stops nothing.
+    // A store other than the regular one ("0") is a private window's.
     if (kind === 'marketing' || kind === 'analytics') {
-      await record(storage, { type: 'deleted', name: cookie.name, site: siteOf(cookie.partitionKey?.topLevelSite ?? cookie.domain), kind }).catch(() => {});
+      await record(storage, { type: 'deleted', name: cookie.name, site: siteOf(cookie.partitionKey?.topLevelSite ?? cookie.domain), kind, private: cookie.storeId !== '0' }).catch(() => {});
     }
   }
 

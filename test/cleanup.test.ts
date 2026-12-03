@@ -227,6 +227,13 @@ for (const [kind, opts] of [['resolves null', { removeResult: 'null' }], ['rejec
   });
 }
 
+test('a confirmed delete in store "1" records nothing', async () => {
+  const { removals, deps } = fakes();
+  await createCleanup(deps).onCookieChanged(change({ name: '_fbp', domain: '.shop.example', storeId: '1' }));
+  assert.equal(removals.length, 1);
+  assert.deepEqual(await readCounts(deps.storage, 'shop.example'), { site: zero, all: zero });
+});
+
 test('when the storage write of a record rejects, onCookieChanged does not reject and a sweep goes on to the next refused cookie', async () => {
   const one = fakes(undefined, {}, { failWrites: true });
   await createCleanup(one.deps).onCookieChanged(change({ name: '_fbp', domain: '.shop.example' }));

@@ -1,5 +1,8 @@
-import type { Page, Worker } from '@playwright/test';
-import { test, expect } from './fixtures.ts';
+import { chromium, type Page, type Worker } from '@playwright/test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { dist, test, expect } from './fixtures.ts';
 
 const totals = (worker: Worker) => worker.evaluate(async () => (await chrome.storage.local.get(['totals'])).totals as Record<string, number> | undefined);
 // Each row of the popup's Ingredients table: its name, this site, all time.
@@ -22,4 +25,41 @@ test('with Ordinary, a deleted _fbp shows Chocochips 1 for this site and all tim
     ['Salt', '0', '0'],
   ]);
   expect(JSON.stringify(await worker.evaluate(() => chrome.storage.local.get(null)))).not.toContain('127.0.0.1');
+});
+
+// A browser on a profile directory that outlives it, as the fixtures' context does with a temp profile.
+async function launch(dir: string) {
+  const context = await chromium.launchPersistentContext(dir, { channel: 'chromium', args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`] });
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  await worker.evaluate(() => chrome.cookies.onChanged.hasListeners());
+  const openPopup = async () => {
+    const [popup] = await Promise.all([context.waitForEvent('page'), worker.evaluate((url) => chrome.tabs.create({ url, active: false }), `chrome-extension://${new URL(worker.url()).host}/popup.html`)]);
+    await popup.waitForLoadState();
+    return popup;
+  };
+  return { context, worker, openPopup };
+}
+
+test('_fbp set and deleted twice counts Chocochips 1; after a browser restart this site shows 0 and all time 1', async ({ server }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'cookie-oven-profile-'));
+  const first = await launch(dir);
+  const page = await first.context.newPage();
+  await page.goto(`${server}/blank.html`);
+  const t0 = Date.now();
+  await page.evaluate(() => (document.cookie = '_fbp=1; path=/'));
+  await expect.poll(async () => (await totals(first.worker))?.chocochips, { intervals: [25] }).toBe(1);
+  const recordMs = Date.now() - t0;
+  test.info().annotations.push({ type: 'record ms', description: String(recordMs) });
+  await page.evaluate(() => (document.cookie = '_fbp=2; path=/'));
+  await expect.poll(() => first.worker.evaluate(() => chrome.cookies.getAll({ name: '_fbp' })), { intervals: [25] }).toEqual([]);
+  await page.waitForTimeout(Math.max(2 * recordMs, 1_000)); // a "no count" wait: 2 times the slowest record this test saw (rubric C)
+  const counts = (rs: string[][]) => rs.find(([name]) => name === 'Chocochips')!.slice(1);
+  expect(counts(await rows(await first.openPopup()))).toEqual(['1', '1']);
+  await first.context.close();
+
+  const second = await launch(dir);
+  await (await second.context.newPage()).goto(`${server}/blank.html`);
+  const popup = await second.openPopup();
+  await expect.poll(async () => counts(await rows(popup))).toEqual(['0', '1']);
+  await second.context.close();
 });
