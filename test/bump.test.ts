@@ -59,7 +59,7 @@ for (const body of ['<html>rate limited</html>', '[]', '"text"', 'null']) {
   });
 }
 
-for (const [what, answer] of [['version 19', { version: '19' }], ['version v19.0.0', { version: 'v19.0.0' }], ['an empty version', { version: '' }], ['sha HEAD', { sha: 'HEAD' }]] as const) {
+for (const [what, answer] of [['version 19', { version: '19' }], ['version v19.0.0', { version: 'v19.0.0' }], ['an empty version', { version: '' }], ['sha HEAD', { sha: 'HEAD' }], ['date yesterday', { date: 'yesterday' }]] as const) {
   test(`an unexpected answer (${what}) changes no file`, async () => {
     const dir = copy();
     const before = read(dir);
@@ -67,6 +67,7 @@ for (const [what, answer] of [['version 19', { version: '19' }], ['version v19.0
       const u = String(url);
       if ('version' in answer && u.includes('registry.npmjs.org')) return json(answer);
       if ('sha' in answer && u.includes('api.github.com')) return json({ sha: answer.sha, commit: { committer: { date: '2026-12-01T10:20:30Z' } } });
+      if ('date' in answer && u.includes('api.github.com')) return json({ sha: SHA, commit: { committer: { date: answer.date } } });
       return fake()(url);
     };
     await assert.rejects(bump(bad as typeof fetch, dir), /unexpected answer/);
