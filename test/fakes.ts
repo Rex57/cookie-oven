@@ -2,7 +2,8 @@
 // removeResult: what cookies.remove does ('ok' resolves details, 'null' resolves null, 'reject' rejects); stillThere: a second read finds the cookie.
 // jar: the cookies of each store (getAll gives partitioned ones only with a partitionKey); interruptAfter: after that many removes,
 // every cookies call throws, as when the service worker stops; session: the storage.session data at start;
-// failSessionWrites: storage.session.set rejects.
+// failSessionWrites: storage.session.set rejects; sessionWriteFailures: that many first storage.session.set calls reject
+// (a full quota). sessionGets: the keys of each storage.session.get (null: all).
 export function fakes(
   id = 'cookie-oven-id',
   saved: Record<string, unknown> = {},
@@ -15,11 +16,13 @@ export function fakes(
     interruptAfter = Infinity,
     session = {} as Record<string, unknown>,
     failSessionWrites = false,
+    sessionWriteFailures = 0,
   } = {},
 ) {
   const calls: string[] = [];
   const injections: unknown[] = [];
   const removals: unknown[] = [];
+  const sessionGets: (string[] | null)[] = [];
   const data: Record<string, unknown> = structuredClone(saved);
   const sessionData: Record<string, unknown> = structuredClone(session);
   const interrupt = () => {
@@ -70,18 +73,19 @@ export function fakes(
         },
       },
       session: {
-        get: async (keys: string[]) => {
+        get: async (keys: string[] | null) => {
           calls.push('session.get');
-          return Object.fromEntries(keys.filter((k) => k in sessionData).map((k) => [k, sessionData[k]]));
+          sessionGets.push(keys);
+          return Object.fromEntries((keys ?? Object.keys(sessionData)).filter((k) => k in sessionData).map((k) => [k, structuredClone(sessionData[k])]));
         },
         set: async (items: Record<string, unknown>) => {
           calls.push('session.set');
-          if (failSessionWrites) throw new Error('QUOTA_BYTES quota exceeded');
+          if (failSessionWrites || sessionWriteFailures-- > 0) throw new Error('QUOTA_BYTES quota exceeded');
           Object.assign(sessionData, items);
         },
-        remove: async (key: string) => {
+        remove: async (keys: string | string[]) => {
           calls.push('session.remove');
-          delete sessionData[key];
+          for (const key of [keys].flat()) delete sessionData[key];
         },
       },
     },
@@ -90,6 +94,7 @@ export function fakes(
     calls,
     injections,
     removals,
+    sessionGets,
     session: sessionData,
     deps: deps as unknown as { runtime: typeof chrome.runtime; scripting: typeof chrome.scripting; cookies: typeof chrome.cookies; storage: typeof chrome.storage },
   };

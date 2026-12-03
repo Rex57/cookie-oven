@@ -70,3 +70,24 @@ test('a closed tab\'s page gets no flour from a later tracker delete on its site
   await record(storage, del('_fbp', 'shop.example'));
   assert.deepEqual(await readCounts(storage, 'shop.example'), { site: { ...zero, chocochips: 1 }, all: { ...zero, chocochips: 1 } });
 });
+
+// F1: each once-per-session key is its own storage.session key; a record reads only its own and writes only what changed.
+test('a record of an unknown cookie already seen makes no storage write, and reads no seen key other than its own', async () => {
+  const { calls, sessionGets, deps } = fakes(undefined, {}, { session: { 'seen:other.example|theme': true } });
+  const theme = { type: 'unknown', name: 'theme', site: 'shop.example', private: false } as const;
+  await record(deps.storage, theme);
+  const writes = calls.filter((c) => c.endsWith('set')).length;
+  await record(deps.storage, theme);
+  assert.equal(calls.filter((c) => c.endsWith('set')).length, writes);
+  const seenReads = sessionGets.flatMap((keys) => keys ?? ['(all)']).filter((k) => k.startsWith('seen') || k === '(all)');
+  assert.deepEqual([...new Set(seenReads)], ['seen:shop.example|theme']);
+  assert.deepEqual(await readCounts(deps.storage, 'shop.example'), { site: { ...zero, salt: 1 }, all: { ...zero, salt: 1 } });
+});
+
+test('when the first storage.session write rejects (a full quota), the record still counts and no seen key from before is left', async () => {
+  const { session, deps } = fakes(undefined, {}, { sessionWriteFailures: 1, session: { 'seen:old.example|_fbp': true, 'seen:old.example|theme': true, pages: { 7: { site: 'news.example', popup: false, flour: false } } } });
+  await record(deps.storage, del('_fbp', 'shop.example'));
+  assert.deepEqual(await readCounts(deps.storage, 'shop.example'), { site: { ...zero, chocochips: 1 }, all: { ...zero, chocochips: 1 } });
+  assert.deepEqual(Object.keys(session).filter((k) => k.startsWith('seen:old.example')), []);
+  assert.deepEqual(Object.keys(session.pages as object), ['7']); // only the seen keys go
+});
