@@ -23,6 +23,9 @@ export async function bump(fetch: typeof globalThis.fetch, root: string) {
   const raw = await text(`https://raw.githubusercontent.com/${REPO}/${sha}/open-cookie-database.json`); // kept byte for byte
   const list = JSON.parse(raw);
   if (typeof list !== 'object' || list === null || Array.isArray(list)) throw new Error('the list is not a JSON object');
+  // F3: read the list (the new risky names) before the first write, so a list of the wrong shape changes no file
+  const sorted: string[] = JSON.parse(readFileSync(join(root, 'vendor/sorted-names.json'), 'utf8'));
+  const newRisky = riskyNames(list).filter((n) => !sorted.includes(n));
 
   const pkgFile = join(root, 'package.json'), noticeFile = join(root, 'NOTICE');
   const pkg = JSON.parse(readFileSync(pkgFile, 'utf8'));
@@ -31,8 +34,7 @@ export async function bump(fetch: typeof globalThis.fetch, root: string) {
   writeFileSync(join(root, 'vendor/open-cookie-database.json'), raw);
   writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + '\n');
   writeFileSync(noticeFile, notice);
-  const sorted: string[] = JSON.parse(readFileSync(join(root, 'vendor/sorted-names.json'), 'utf8'));
-  return { autoconsent: version, commit: sha, date, newRisky: riskyNames(list).filter((n) => !sorted.includes(n)) };
+  return { autoconsent: version, commit: sha, date, newRisky };
 }
 
 if (import.meta.main) {

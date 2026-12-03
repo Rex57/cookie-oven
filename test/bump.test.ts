@@ -83,3 +83,24 @@ test('the script exits non-zero and changes no file when its fetch fails', () =>
   assert.match(run.stderr, /offline/);
   assert.deepEqual(read(dir), before);
 });
+
+// F3: a list that parses but is not the list's shape fails before the first write, in bump and in the script.
+const nullList = async (url: string | URL | Request) => (String(url).includes('raw.githubusercontent') ? new Response('{"T":[null]}', { status: 200 }) : fake()(url));
+
+test('a list {"T":[null]} changes no file', async () => {
+  const dir = copy();
+  const before = read(dir);
+  await assert.rejects(bump(nullList as typeof fetch, dir));
+  assert.deepEqual(read(dir), before);
+});
+
+test('the script with a list {"T":[null]} exits non-zero and changes no file', () => {
+  const dir = copy();
+  const before = read(dir);
+  // a preload that answers each URL as the fake fetch does, with the bad list
+  const preload = `data:text/javascript,const SHA = '${SHA}'; const j = (b) => new Response(JSON.stringify(b)); globalThis.fetch = async (u) => (u = String(u), u.includes('registry.npmjs.org') ? j({ version: '19.0.1' }) : u.includes('api.github.com') ? j({ sha: SHA, commit: { committer: { date: '2026-12-01T10:20:30Z' } } }) : new Response('{"T":[null]}'));`;
+  const run = spawnSync(process.execPath, ['--import', preload, join(root, 'scripts/bump.ts'), dir], { encoding: 'utf8' });
+  assert.notEqual(run.status, 0, run.stdout);
+  assert.match(run.stderr, /bump failed, no file changed/);
+  assert.deepEqual(read(dir), before);
+});
