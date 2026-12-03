@@ -6,9 +6,10 @@ const DEFAULT_PRESET: Preset = { kind: 'ordinary', analytics: true, marketing: f
 // A saved preset over the default: a missing one, or a missing field, acts as the default.
 export const withDefaults = (preset: unknown): Preset => ({ ...DEFAULT_PRESET, ...(preset as Partial<Preset>) });
 
-export async function readSettings(storage: Pick<typeof chrome.storage, 'local'>): Promise<{ preset: Preset; paused: string[]; setupDone: boolean }> {
-  const { preset, paused, setupDone } = await storage.local.get(['preset', 'paused', 'setupDone']);
-  return { preset: withDefaults(preset), paused: (paused as string[]) ?? [], setupDone: setupDone === true };
+export async function readSettings(storage: Pick<typeof chrome.storage, 'local'>): Promise<{ preset: Preset; paused: string[]; setupDone: boolean; seed: number | undefined }> {
+  const { preset, paused, setupDone, bake } = await storage.local.get(['preset', 'paused', 'setupDone', 'bake']);
+  // seed: the look of the last baked cookie; undefined gives the fixed first cookie.
+  return { preset: withDefaults(preset), paused: (paused as string[]) ?? [], setupDone: setupDone === true, seed: (bake as { seed?: number } | undefined)?.seed };
 }
 
 export async function setPaused(storage: Pick<typeof chrome.storage, 'local'>, site: string, on: boolean) {

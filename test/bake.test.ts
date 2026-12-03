@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bake, chipsFor } from '../src/bake.ts';
+import { bake, chipsFor, makeCrack, rng } from '../src/bake.ts';
 import type { Preset } from '../src/presets.ts';
 
 const ordinary: Preset = { kind: 'ordinary', analytics: true, marketing: false };
@@ -48,4 +48,23 @@ test('Custom: 5 for Analytics, 9 for Marketing, 14 for both, 0 for none', () => 
 test('the presets of other kinds ignore the Custom switches', () => {
   assert.equal(chipsFor({ kind: 'ordinary', analytics: false, marketing: true }), 5);
   assert.equal(chipsFor({ kind: 'plain', analytics: true, marketing: true }), 0);
+});
+
+test('a crack: two pieces that move apart, a chunk, and 7 to 9 crumbs (spec, pause)', () => {
+  const counts = new Set<number>();
+  for (let seed = 1; seed <= 300; seed++) {
+    const crack = makeCrack(rng(seed));
+    assert.equal(crack.halves.length, 2);
+    assert.ok(crack.crumbs.length >= 7 && crack.crumbs.length <= 9, `seed ${seed}: ${crack.crumbs.length} crumbs`);
+    assert.ok(crack.notch.length > 0);
+    for (const h of crack.halves) assert.ok(Math.hypot(h.dx, h.dy) > 0, 'each piece moves away');
+    const [a, b] = crack.halves; // the two pieces move to opposite sides
+    assert.ok(a.dx * b.dx + a.dy * b.dy < 0);
+    counts.add(crack.crumbs.length);
+  }
+  assert.deepEqual([...counts].sort(), [7, 8, 9]);
+});
+
+test('each pause gives a new crack: two random sources give two lines', () => {
+  assert.notEqual(makeCrack(rng(1)).main, makeCrack(rng(2)).main);
 });

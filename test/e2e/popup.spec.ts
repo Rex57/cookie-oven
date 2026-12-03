@@ -26,7 +26,7 @@ test('choosing Custom shows Analytics on and Marketing off; Marketing on saves b
   await expect.poll(async () => (await stored(worker)).preset).toEqual({ kind: 'custom', analytics: true, marketing: true });
 });
 
-test('the pause switch names 127.0.0.1; on, it saves the pause and the reloaded Complianz copy gets no click', async ({ context, worker, server, openPopup }) => {
+test('the popup shows 127.0.0.1 and the cookie; Pause on this site saves the pause, shows two pieces, and the reloaded Complianz copy gets no click', async ({ context, worker, server, openPopup }) => {
   const page = await context.newPage();
   await page.goto(`${server}/complianz.html`);
   await expect.poll(() => page.evaluate(() => (window as any).clicks), { timeout: 10_000 }).toEqual(['deny']);
@@ -34,51 +34,102 @@ test('the pause switch names 127.0.0.1; on, it saves the pause and the reloaded 
   test.info().annotations.push({ type: 'unpaused click ms', description: String(Math.round(clickMs)) });
   expect(clickMs).toBeLessThan(2_500); // half the 5 s no-click window below (flake rule: a bound at least 2 times the slowest seen)
   const popup = await openPopup();
-  const pause = popup.getByRole('switch', { name: 'Pause on this site: 127.0.0.1' });
-  await expect(pause).not.toBeChecked();
-  await pause.check();
+  await expect(popup.getByText('127.0.0.1', { exact: true })).toBeVisible();
+  await expect(popup.getByRole('img', { name: 'Ordinary cookie' })).toBeVisible();
+  await expect(popup.locator('.half')).toHaveCount(0);
+  const pause = popup.getByRole('button', { name: 'Pause on this site' });
+  await expect(pause).toHaveAttribute('aria-pressed', 'false');
+  await pause.click();
+  await expect(pause).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => (await stored(worker)).paused).toEqual(['127.0.0.1']);
+  await expect(popup.getByRole('img', { name: 'Ordinary cookie, broken in two: Cookie Oven is paused on this site' })).toBeVisible();
+  await expect(popup.locator('.half')).toHaveCount(2);
+  await expect(popup.getByText('Paused on this site', { exact: true })).toBeVisible();
   await page.reload();
   await page.waitForTimeout(5_000);
   expect(await page.evaluate(() => (window as any).clicks)).toEqual([]);
   await expect(page.locator('.cmplz-cookiebanner')).toBeVisible();
 });
 
-test('beside a page that is not http or https, the pause switch is off and disabled with the D6 text', async ({ context, openPopup }) => {
+test('keyboard: a reopened popup of a paused site shows the pieces apart; Enter on Pause resumes, joins them and removes the pause', async ({ context, worker, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await popup.keyboard.press('Tab');
+  await expect(popup.getByRole('button', { name: 'Help: what each control does' })).toBeFocused();
+  await popup.keyboard.press('Tab');
+  await expect(popup.getByRole('button', { name: 'Pause on this site' })).toBeFocused();
+  await popup.keyboard.press('Enter');
+  await expect.poll(async () => (await stored(worker)).paused).toEqual(['127.0.0.1']);
+  await popup.close();
+
+  const again = await openPopup();
+  await expect(again.getByRole('button', { name: 'Pause on this site' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(again.locator('.half')).toHaveCount(2);
+  // apart at once: each piece has its gap transform, with no split animation
+  expect(await again.locator('.half').evaluateAll((els) => els.map((e) => getComputedStyle(e).transform !== 'none' && e.getAnimations().length === 0))).toEqual([true, true]);
+  await again.getByRole('button', { name: 'Pause on this site' }).focus();
+  await again.keyboard.press('Space');
+  await expect.poll(async () => (await stored(worker)).paused).toEqual([]);
+  await expect(again.locator('.half')).toHaveCount(0);
+  await expect(again.getByRole('img', { name: 'Ordinary cookie' })).toBeVisible();
+  await expect(again.getByRole('button', { name: 'Pause on this site' })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('beside a page that is not http or https, Pause on this site is disabled, with a text that says why', async ({ context, openPopup }) => {
   await (await context.newPage()).goto('about:blank');
   const popup = await openPopup();
   await expect(popup.getByText('Cookie Oven does not run on this page.', { exact: true })).toBeVisible();
-  const pause = popup.getByRole('switch', { name: /^Pause on this site/ });
+  const pause = popup.getByRole('button', { name: 'Pause on this site' });
   await expect(pause).toBeDisabled();
-  await expect(pause).not.toBeChecked();
+  await expect(pause).toHaveAccessibleDescription('Cookie Oven does not run on this page.');
+  await expect(pause).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('keyboard only: Tab reaches each control, arrows change the preset, Space flips a switch; names equal visible text', async ({ context, worker, server, openPopup }) => {
-  await (await context.newPage()).goto(`${server}/complianz.html`);
-  await worker.evaluate(() => chrome.storage.local.set({ preset: { kind: 'plain', analytics: true, marketing: false } }));
+test('"?" shows a note for each control; Esc closes it and the focus is on "?" again', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
   const popup = await openPopup();
-  await expect(popup.getByRole('radio', { name: /^Plain/ })).toBeChecked();
+  const helpButton = popup.getByRole('button', { name: 'Help: what each control does' });
+  await helpButton.click();
+  const help = popup.getByRole('dialog', { name: 'What each control does' });
+  await expect(help.getByRole('listitem')).toHaveText([
+    /The site in this tab\./,
+    /Turn Cookie Oven off on this site only\./,
+    /Your cookie\./,
+    /Finish the setup/, // setupDone is false in a new profile
+    /Pick a new cookie/,
+    /See what Cookie Oven did\./,
+  ]);
+  await expect(help.getByRole('button', { name: 'Got it' })).toBeFocused();
+  await popup.keyboard.press('Escape');
+  await expect(help).toHaveCount(0);
+  await expect(helpButton).toBeFocused();
+  await helpButton.press('Enter');
+  await help.getByRole('button', { name: 'Got it' }).click();
+  await expect(help).toHaveCount(0);
+  await expect(helpButton).toBeFocused();
+});
 
-  await popup.keyboard.press('Tab');
-  await expect(popup.getByRole('radio', { name: /^Plain/ })).toBeFocused();
-  await popup.keyboard.press('ArrowDown');
-  await expect(popup.getByRole('radio', { name: /^Custom/ })).toBeChecked();
-  await expect.poll(async () => (await stored(worker)).preset?.kind).toBe('custom');
+test('reduced motion: the cookie does not turn, and after pause and resume no animation runs', async ({ context, worker, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await popup.emulateMedia({ reducedMotion: 'reduce' });
+  await popup.reload();
+  const none = () => popup.evaluate(() => document.getAnimations().length);
+  await expect(popup.getByRole('img', { name: 'Ordinary cookie' })).toBeVisible();
+  expect(await none()).toBe(0);
+  await popup.getByRole('button', { name: 'Pause on this site' }).click();
+  await expect(popup.locator('.half')).toHaveCount(2);
+  expect(await none()).toBe(0);
+  await popup.getByRole('button', { name: 'Pause on this site' }).click();
+  await expect(popup.locator('.half')).toHaveCount(0);
+  expect(await none()).toBe(0);
+  await expect.poll(async () => (await stored(worker)).paused).toEqual([]);
+});
 
-  await popup.keyboard.press('Tab');
-  await expect(popup.getByRole('switch', { name: 'Analytics' })).toBeFocused();
-  await popup.keyboard.press('Space');
-  await expect(popup.getByRole('switch', { name: 'Analytics' })).not.toBeChecked();
-  await expect.poll(async () => (await stored(worker)).preset).toEqual({ kind: 'custom', analytics: false, marketing: false });
-  await popup.keyboard.press('Tab');
-  await expect(popup.getByRole('switch', { name: 'Marketing' })).toBeFocused();
-  await popup.keyboard.press('Tab');
-  await expect(popup.getByRole('switch', { name: /^Pause on this site/ })).toBeFocused();
-  await popup.keyboard.press('Space');
-  await expect.poll(async () => (await stored(worker)).paused).toEqual(['127.0.0.1']);
-
-  for (const control of await popup.locator('input').all()) {
-    const visible = (await control.locator('xpath=ancestor::label').innerText()).replace(/\s+/g, ' ').trim();
-    await expect(control).toHaveAccessibleName(visible);
-  }
+test('without reduced motion the cookie turns', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await expect(popup.getByRole('img', { name: 'Ordinary cookie' })).toBeVisible();
+  const names = await popup.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName));
+  expect(names.filter((n) => n.endsWith('-spin'))).toHaveLength(1); // svelte scopes the keyframes name
 });

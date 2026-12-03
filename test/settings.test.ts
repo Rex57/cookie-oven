@@ -15,6 +15,11 @@ test('empty storage: setupDone is false (run 4, D2)', async () => {
   assert.equal((await readSettings(deps.storage)).setupDone, false);
 });
 
+test('the bake seed: none stored gives undefined (the fixed first cookie); a stored bake gives its seed', async () => {
+  assert.equal((await readSettings(fakes().deps.storage)).seed, undefined);
+  assert.equal((await readSettings(fakes(undefined, { bake: { seed: 12345 } }).deps.storage)).seed, 12345);
+});
+
 test('Start baking saves the preset and setupDone true in one storage.local.set call', async () => {
   const { deps, calls } = fakes();
   await finishSetup(deps.storage, { kind: 'plain', analytics: true, marketing: false });
