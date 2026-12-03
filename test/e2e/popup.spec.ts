@@ -391,6 +391,6 @@ test('Help notes do not cover the controls they explain, on the home page with F
   await popup.getByRole('button', { name: 'Ingredients' }).click();
   await popup.waitForTimeout(1_500); // the packages' entry ends
   await popup.getByRole('button', { name: 'Help: what each control does' }).click();
-  await expect(popup.getByRole('dialog', { name: 'What each control does' }).getByRole('listitem')).toHaveCount(3);
+  await expect(popup.getByRole('dialog', { name: 'What each control does' }).getByRole('listitem')).toHaveCount(5); // site, pause, back, period, packages
   expect(await helpOverlaps(popup)).toEqual([]);
 });

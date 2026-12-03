@@ -7,25 +7,50 @@
   // The "?" coach marks (prototype Help): a ring, a number and a note for each visible control with data-help.
   let { root, onclose }: { root: HTMLElement; onclose: () => void } = $props();
   const host = untrack(() => root); // the marks are placed once, when the help opens
-  const NW = 160;
-  const est = (t: string) => Math.ceil(t.length / 24) * 15 + 12; // note height guess, to keep notes apart
+  const NW = 172; // two notes fit side by side
+  const est = (t: string) => Math.ceil(t.length / 22) * 15 + 14; // a note's height before it is measured
   const box = host.getBoundingClientRect(), BW = host.clientWidth, BH = host.clientHeight;
-  const placed: { left: number; top: number; h: number }[] = [];
-  const marks = [...host.querySelectorAll<HTMLElement>('[data-help]')]
+  type Rect = { left: number; top: number; w: number; h: number };
+  const hit = (a: Rect, b: Rect) => a.left < b.left + b.w && b.left < a.left + a.w && a.top < b.top + b.h && b.top < a.top + a.h;
+  const rects = [...host.querySelectorAll<HTMLElement>('[data-help]')]
     .filter((el) => el.getClientRects().length)
     .map((el, i) => {
-      const r = el.getBoundingClientRect(), x = r.left - box.left, y = r.top - box.top, w = r.width, h = r.height;
-      const text = el.dataset.help!, pos = el.dataset.helpPos ?? 'below', nh = est(text);
-      const left = Math.min(Math.max(x + w / 2 - NW / 2, 8), BW - NW - 8);
-      let top = pos === 'above' ? y - 10 - nh : y + h + 10;
-      for (let k = 0; k < 6; k++) {
-        const hit = placed.find((p) => left < p.left + NW && p.left < left + NW && top < p.top + p.h + 4 && p.top < top + nh + 4);
-        if (!hit) break;
-        top = pos === 'above' ? hit.top - nh - 6 : hit.top + hit.h + 6;
-      }
-      placed.push({ left, top, h: nh });
-      return { n: i + 1, text, x, y, w, h, left, top };
+      const r = el.getBoundingClientRect();
+      return { n: i + 1, text: el.dataset.help!, above: el.dataset.helpPos === 'above', x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
     });
+  // fix F6: every marked control (with its ring), "Got it" and each placed note are taken; a note goes to the free place
+  // nearest its control, in the left or the right column first, so two notes fit side by side.
+  function place(heights: number[]) {
+    const taken: Rect[] = [...rects.map((m) => ({ left: m.x - 6, top: m.y - 6, w: m.w + 12, h: m.h + 12 })), { left: BW - 90, top: 4, w: 86, h: 36 }];
+    return rects.map((m, i) => {
+      const nh = heights[i];
+      const want = m.above ? m.y - 10 - nh : m.y + m.h + 10;
+      const center = Math.min(Math.max(m.x + m.w / 2 - NW / 2, 8), BW - NW - 8);
+      const columns = [8, BW - NW - 8].sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
+      const lefts = [...columns, center, ...Array.from({ length: Math.floor((BW - NW - 16) / 4) + 1 }, (_, k) => 8 + k * 4)];
+      let spot: Rect = { left: center, top: Math.min(Math.max(want, 8), BH - nh - 8), w: NW, h: nh };
+      search: for (let d = 0; d < BH; d += 4) {
+        for (const top of [want + (m.above ? -d : d), want + (m.above ? d : -d)]) {
+          if (top < 8 || top > BH - nh - 8) continue;
+          for (const left of lefts) {
+            const r = { left, top, w: NW, h: nh };
+            if (!taken.some((t) => hit(r, t))) {
+              spot = r;
+              break search;
+            }
+          }
+        }
+      }
+      taken.push(spot);
+      return { ...m, left: spot.left, top: spot.top };
+    });
+  }
+  let notes = $state<HTMLElement[]>([]);
+  let marks = $state(place(rects.map((m) => est(m.text))));
+  // Placed again once, with the notes' real heights.
+  $effect(() => {
+    marks = place(untrack(() => notes.map((el) => el.offsetHeight)));
+  });
   let closeBtn = $state<HTMLButtonElement>();
   $effect(() => closeBtn?.focus());
 </script>
@@ -41,7 +66,7 @@
   </svg>
   {#each marks as m (m.n)}<span class="badge" style:left="{Math.max(m.x - 10, 2)}px" style:top="{Math.max(m.y - 10, 2)}px" aria-hidden="true">{m.n}</span>{/each}
   <ol>
-    {#each marks as m (m.n)}<li class="note" style:left="{m.left}px" style:top="{m.top}px"><b aria-hidden="true">{m.n}</b> {m.text}</li>{/each}
+    {#each marks as m (m.n)}<li class="note" bind:this={notes[m.n - 1]} style:left="{m.left}px" style:top="{m.top}px"><b aria-hidden="true">{m.n}</b> {m.text}</li>{/each}
   </ol>
   <button class="close" bind:this={closeBtn} onclick={onclose}>Got it</button>
 </div>
@@ -52,7 +77,7 @@
   .ring { fill: none; stroke: var(--accent); stroke-width: 2; }
   .badge { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; font: 700 11px/20px var(--sans); text-align: center; }
   ol { margin: 0; padding: 0; list-style: none; }
-  .note { position: absolute; width: 160px; background: #fff; color: var(--ink); border-radius: 10px; padding: 6px 8px; font-size: 12px; line-height: 15px; box-shadow: 0 6px 16px rgba(25, 3, 0, 0.25); }
+  .note { position: absolute; width: 172px; background: #fff; color: var(--ink); border-radius: 10px; padding: 5px 8px; font-size: 11px; line-height: 14px; box-shadow: 0 6px 16px rgba(25, 3, 0, 0.25); }
   .note b { color: var(--accent); margin-right: 2px; }
   .close { position: absolute; top: 9px; right: 10px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; padding: 5px 14px; font-weight: 700; }
 </style>
