@@ -1,9 +1,10 @@
 // The Ingredients counts (design, ledger row; decision "Ingredients"): per-site counts and the once-per-session keys
 // only in storage.session, totals in storage.local; nothing from private windows (decision "Private windows").
 export type Counts = { flour: number; sugar: number; chocochips: number; butter: number; eggs: number; salt: number };
-// page: a new page load in a tab; popup: its pop-up answered or hidden; deleted: a confirmed tracker delete.
+// page: a new page load in a tab; closed: the tab closed; popup: its pop-up answered or hidden; deleted: a confirmed tracker delete.
 export type LedgerEvent = { private: boolean } & (
   | { type: 'page'; tabId: number; site: string }
+  | { type: 'closed'; tabId: number }
   | { type: 'popup'; tabId: number; hidden: boolean }
   | { type: 'deleted'; name: string; site: string; kind: 'marketing' | 'analytics' }
 );
@@ -31,6 +32,7 @@ async function recordNow(storage: Storage, event: LedgerEvent) {
     page.flour = true;
   };
   if (event.type === 'page') pages[event.tabId] = { site: event.site, popup: false, flour: false };
+  if (event.type === 'closed') delete pages[event.tabId]; // D2: only an open page gets Flour
   if (event.type === 'popup') {
     const page = pages[event.tabId];
     if (!page || page.popup) return; // at most one pop-up per page load

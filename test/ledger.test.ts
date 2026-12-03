@@ -62,3 +62,11 @@ test('a tracker delete on the site of an open page gives flour 1 once; a delete 
   assert.deepEqual(await readCounts(storage, 'shop.example'), { site: { ...zero, chocochips: 2, flour: 1 }, all: { ...zero, chocochips: 3, flour: 1 } });
   assert.deepEqual((await readCounts(storage, 'other.example')).site, { ...zero, chocochips: 1 });
 });
+
+test('a closed tab\'s page gets no flour from a later tracker delete on its site', async () => {
+  const { storage } = fakes().deps;
+  await record(storage, { type: 'page', tabId: 7, site: 'shop.example', private: false });
+  await record(storage, { type: 'closed', tabId: 7, private: false });
+  await record(storage, del('_fbp', 'shop.example'));
+  assert.deepEqual(await readCounts(storage, 'shop.example'), { site: { ...zero, chocochips: 1 }, all: { ...zero, chocochips: 1 } });
+});

@@ -1,5 +1,6 @@
 import { createCleanup } from './cleanup.ts';
 import { handleConsentMessage } from './consent.ts';
+import { record } from './ledger.ts';
 import { isStricter } from './presets.ts';
 import { withDefaults } from './settings.ts';
 
@@ -11,6 +12,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 chrome.cookies.onChanged.addListener(cleanup.onCookieChanged);
+
+// D2: a closed tab's page gets no Flour later. onRemoved cannot tell a private tab, but a private tab has no page entry.
+chrome.tabs.onRemoved.addListener((tabId) => record(chrome.storage, { type: 'closed', tabId, private: false }).catch(() => {}));
 
 // D2: the first cleanup at install, with the saved or default preset.
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
