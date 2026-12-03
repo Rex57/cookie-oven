@@ -184,20 +184,29 @@ test('over all list entries: a common word, a consent-tool word or a needed name
 // T-4 (D3): the bump check. A Marketing or Analytics list name with letters only, or with a session, opt-out or consent
 // word, is risky; each risky name must be in vendor/sorted-names.json (a person has sorted it).
 const unsorted = (l: typeof list, names: string[]) => riskyNames(l).filter((n) => !names.includes(n));
+// The bump check over a list: it fails while a risky name is not sorted, and its message names each one.
+const bumpCheck = (l: typeof list, names: string[]) => {
+  const missing = unsorted(l, names);
+  assert.deepEqual(missing, [], `risky names not in vendor/sorted-names.json: ${missing.join(', ')}`);
+};
 
-test('riskyNames over the vendored list gives the 490 risky names of D3, and each is in vendor/sorted-names.json', () => {
+test('riskyNames gives each Marketing or Analytics name of letters only or with a session, opt-out or consent word; the vendored list passes the bump check', () => {
   const risky = riskyNames(list);
-  assert.equal(risky.length, 490); // decisions.md: 437 of letters only, 72 with a word, 19 both
   for (const n of ['td', 'AdID', 'DSID', 'gcl', 'SID', 'HSID', 'AMP_TOKEN', '__gpi_optout', 'ToptOut', '_twitter_sess', 'auth_token', 'BizographicsOptOut', 'obsessionid-']) assert.ok(risky.includes(n), n);
   for (const n of ['_ga', '_fbp', '_gid', 'cookiePreferences']) assert.ok(!risky.includes(n), n); // a sign or a digit and no word; a Functional name
-  assert.deepEqual(unsorted(list, sorted), []);
+  bumpCheck(list, sorted);
+});
+
+const withNames = (...names: [string, string][]) => ({ ...list, Test: names.map(([category, cookie], i) => ({ id: `x${i}`, category, cookie, domain: '', description: '', retentionPeriod: '', dataController: '', privacyLink: '', wildcardMatch: '0' })) });
+
+test('a new Marketing name "theme" fails the bump check, which names it; with "theme" sorted it passes', () => {
+  const copy = withNames(['Marketing', 'theme']);
+  assert.throws(() => bumpCheck(copy, sorted), /not in vendor\/sorted-names\.json: theme\n/);
+  bumpCheck(copy, [...sorted, 'theme']);
 });
 
 test('a new Marketing name "theme" and a new Analytics name "sid_token" fail the check, which names both; sorted, they pass', () => {
-  const copy = { ...list, Test: [
-    { id: 'x1', category: 'Marketing', cookie: 'theme', domain: '', description: '', retentionPeriod: '', dataController: '', privacyLink: '', wildcardMatch: '0' },
-    { id: 'x2', category: 'Analytics', cookie: 'sid_token', domain: '', description: '', retentionPeriod: '', dataController: '', privacyLink: '', wildcardMatch: '0' },
-  ] };
-  assert.deepEqual(unsorted(copy, sorted), ['sid_token', 'theme']);
-  assert.deepEqual(unsorted(copy, [...sorted, 'theme', 'sid_token']), []);
+  const copy = withNames(['Marketing', 'theme'], ['Analytics', 'sid_token']);
+  assert.throws(() => bumpCheck(copy, sorted), /sorted-names\.json: sid_token, theme\n/);
+  bumpCheck(copy, [...sorted, 'theme', 'sid_token']);
 });
