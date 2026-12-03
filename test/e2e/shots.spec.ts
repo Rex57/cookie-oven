@@ -52,7 +52,7 @@ test('ingredients', async ({ context, worker, server, openPopup }) => {
   await popup.getByRole('button', { name: 'Ingredients' }).click();
   await popup.waitForTimeout(1_200);
   await popup.screenshot({ path: `${process.env.SHOTS}/ingredients-site.png` });
-  await popup.getByRole('tab', { name: 'All time' }).click();
+  await popup.getByRole('button', { name: 'All time' }).click();
   await popup.getByRole('button', { name: /^Chocochips:/ }).hover();
   await popup.waitForTimeout(300);
   await popup.screenshot({ path: `${process.env.SHOTS}/ingredients-all.png` });

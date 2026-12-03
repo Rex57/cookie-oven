@@ -6,15 +6,17 @@ import { dist, test, expect } from './fixtures.ts';
 
 const totals = (worker: Worker) => worker.evaluate(async () => (await chrome.storage.local.get(['totals'])).totals as Record<string, number> | undefined);
 // The packages' text names on one tab of the Ingredients page: "Chocochips: 1 ad trackers deleted" gives ['Chocochips', '1'].
-const named = async (popup: Page, tab: 'This site' | 'All time') => {
-  await popup.getByRole('tab', { name: tab }).click();
+const named = async (popup: Page, view: 'This site' | 'All time') => {
+  await period(popup, view).click();
   const names = await popup.getByRole('button', { name: /^\w+: [\d,]+ / }).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!));
   return names.map((n) => n.match(/^(\w+): ([\d,]+) /)!.slice(1));
 };
+// fix F12: the Period choice is two toggle buttons (aria-pressed) in a group.
+const period = (popup: Page, name: 'This site' | 'All time') => popup.getByRole('group', { name: 'Period' }).getByRole('button', { name });
 // Each package of the popup's Ingredients page: its name, this site ('' when This site is disabled), all time.
 const rows = async (popup: Page) => {
-  if (!(await popup.getByRole('tablist', { name: 'Period' }).count())) await popup.getByRole('button', { name: 'Ingredients' }).click();
-  const site = (await popup.getByRole('tab', { name: 'This site' }).isEnabled()) ? await named(popup, 'This site') : [];
+  if (!(await popup.getByRole('group', { name: 'Period' }).count())) await popup.getByRole('button', { name: 'Ingredients' }).click();
+  const site = (await period(popup, 'This site').isEnabled()) ? await named(popup, 'This site') : [];
   return (await named(popup, 'All time')).map(([name, all], i) => [name, site[i]?.[1] ?? '', all]);
 };
 
@@ -35,12 +37,19 @@ test('with Ordinary, a deleted _fbp shows Chocochips 1 for this site and all tim
   ]);
   expect(JSON.stringify(await worker.evaluate(() => chrome.storage.local.get(null)))).not.toContain('127.0.0.1');
   // This site again; keyboard focus on the Chocochips package shows its number in a tooltip
-  await popup.getByRole('tab', { name: 'This site' }).click();
-  await expect(popup.getByRole('button', { name: 'Chocochips: 1 ad trackers deleted' })).toBeVisible();
+  await period(popup, 'This site').click();
+  await expect(period(popup, 'This site')).toHaveAttribute('aria-pressed', 'true');
+  await expect(period(popup, 'All time')).toHaveAttribute('aria-pressed', 'false');
+  // fix F13: one tracker reads in the singular
+  await expect(popup.getByRole('button', { name: 'Chocochips: 1 ad tracker deleted' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Butter: 0 analytics trackers deleted' })).toBeVisible();
   await popup.getByRole('button', { name: /^Sugar:/ }).focus();
   await popup.keyboard.press('Tab');
   await expect(popup.getByRole('button', { name: /^Chocochips:/ })).toBeFocused();
-  await expect(popup.getByRole('tooltip')).toHaveText(/^1 ad trackers deleted\s*on this site$/);
+  await expect(popup.getByRole('tooltip')).toHaveText(/^1 ad tracker deleted\s*on this site$/);
+  // fix F14: a top-row tooltip opens below its package, clear of the Period buttons
+  const [tip, tabs] = await Promise.all([popup.getByRole('tooltip').boundingBox(), popup.getByRole('group', { name: 'Period' }).boundingBox()]);
+  expect(tip!.y).toBeGreaterThanOrEqual(tabs!.y + tabs!.height);
   await popup.getByRole('button', { name: /^Chocochips:/ }).hover();
   await expect(popup.getByRole('tooltip')).toHaveCount(1);
 });
@@ -49,8 +58,8 @@ test('beside about:blank the Ingredients page starts on All time and This site i
   await (await context.newPage()).goto('about:blank');
   const popup = await openPopup();
   await popup.getByRole('button', { name: 'Ingredients' }).click();
-  await expect(popup.getByRole('tab', { name: 'All time' })).toHaveAttribute('aria-selected', 'true');
-  await expect(popup.getByRole('tab', { name: 'This site' })).toBeDisabled();
+  await expect(period(popup, 'All time')).toHaveAttribute('aria-pressed', 'true');
+  await expect(period(popup, 'This site')).toBeDisabled();
   await expect(popup.getByRole('button', { name: /^Salt: 0 / })).toBeVisible();
 });
 

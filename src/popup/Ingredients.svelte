@@ -31,9 +31,10 @@
 <section class="ing">
   <div class="head" in:fly|global={{ x: 320, duration: 450 * T }} out:fly|global={{ x: 320, duration: 300 * T }}>
     <button class="back display" bind:this={back} data-help="Go back to your cookie." onclick={onback}><span aria-hidden="true">←</span> My cookie</button>
-    <div class="tabs" role="tablist" aria-label="Period" data-help="Counts for this site, or for all time.">
-      <button role="tab" aria-selected={view === 'site'} disabled={!site} onclick={() => (view = 'site')}>This site</button>
-      <button role="tab" aria-selected={view === 'all'} onclick={() => (view = 'all')}>All time</button>
+    <!-- fix F12: two toggle buttons, not tabs (no tab panel and no arrow-key pattern to keep) -->
+    <div class="tabs" role="group" aria-label="Period" data-help="Counts for this site, or for all time.">
+      <button aria-pressed={view === 'site'} disabled={!site} onclick={() => (view = 'site')}>This site</button>
+      <button aria-pressed={view === 'all'} onclick={() => (view = 'all')}>All time</button>
     </div>
   </div>
   <h2 in:fly|global={{ x: 320, duration: 450 * T, delay: 60 * T }} out:fade|global={{ duration: 150 * T }}>Ingredients</h2>
@@ -59,7 +60,7 @@
   h2 { margin: 6px 0 4px; font-size: 22px; }
   .tabs { display: inline-flex; background: var(--tint); border-radius: 999px; padding: 2px; }
   .tabs button { border: 0; background: none; padding: 3px 10px; border-radius: 999px; font-size: 12px; }
-  .tabs button[aria-selected='true'] { background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+  .tabs button[aria-pressed='true'] { background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
   .tabs button:disabled { color: var(--muted); cursor: default; }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 4px; }
   .cell { position: relative; }
