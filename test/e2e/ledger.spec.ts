@@ -115,3 +115,22 @@ test('install case: theme set in the profile before the extension gives Salt 0 a
   expect(thisSite(rs, 'Chocochips')).toEqual(['1']);
   await installed.context.close();
 });
+
+test('a tab that leaves 127.0.0.1 for about:blank gets no Flour from a later tracker delete there; a tab still on the page does (D2)', async ({ context, worker, server }) => {
+  const siteCounts = () => worker.evaluate(async () => ((await chrome.storage.session.get(['siteCounts'])).siteCounts as any)?.['127.0.0.1'] ?? {});
+  const setFbp = (url: string) => worker.evaluate((url) => chrome.cookies.set({ url, name: '_fbp', value: '1' }), url);
+  const page = await context.newPage();
+  await page.goto(`${server}/blank.html`);
+  await page.goto('about:blank');
+  const t0 = Date.now();
+  await setFbp(server);
+  await expect.poll(async () => (await siteCounts()).chocochips, { intervals: [25] }).toBe(1);
+  const deleteMs = Date.now() - t0;
+  test.info().annotations.push({ type: 'delete ms', description: String(deleteMs) });
+  await page.waitForTimeout(Math.max(2 * deleteMs, 1_000)); // a "no count" wait: 2 times the slowest delete this test measured (rubric C)
+  expect((await siteCounts()).flour ?? 0).toBe(0);
+
+  await page.goto(`${server}/blank.html`);
+  await setFbp(server);
+  await expect.poll(async () => (await siteCounts()).flour, { intervals: [25] }).toBe(1);
+});
