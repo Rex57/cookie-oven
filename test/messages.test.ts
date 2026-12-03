@@ -12,8 +12,8 @@ const src = readdirSync(join(root, 'src'), { recursive: true })
   .filter((f) => /\.(ts|svelte|json|html)$/.test(f))
   .map((f) => readFileSync(join(root, 'src', f), 'utf8'))
   .join('\n');
-// the keys the code names: getMessage('key') literals, the manifest's __MSG_key__, and the preset table's keys
-const used = new Set([...src.matchAll(/getMessage\('(\w+)'/g), ...src.matchAll(/__MSG_(\w+)__/g)].map((m) => m[1]).concat(PRESETS.flatMap((p) => [p.name, p.label])));
+// the keys the code names: getMessage('key') literals in any quote, the manifest's __MSG_key__, and the preset table's keys
+const used = new Set([...src.matchAll(/getMessage\((['"`])(\w+)\1/g)].map((m) => m[2]).concat([...src.matchAll(/__MSG_(\w+)__/g)].map((m) => m[1])).concat(PRESETS.flatMap((p) => [p.name, p.label])));
 
 test('each message key that the code or the manifest uses is in messages.json', () => {
   assert.ok(used.size > 50, `only ${used.size} keys found: the scan is broken`);
