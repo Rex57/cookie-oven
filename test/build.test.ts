@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -77,3 +78,38 @@ for (const args of [['--target', 'safari'], [], ['--target', 'firefox']]) {
     assert.match(run.stderr, /chromium/);
   });
 }
+
+test('the 16 and 32 px icons are the simple oven: a bold dark outline and one window, not the full art scaled down (A4)', async () => {
+  const browser = await chromium.launch({ channel: 'chromium' });
+  try {
+    const page = await browser.newPage();
+    for (const size of [16, 32]) {
+      const png = readFileSync(join(root, 'src/icons', `icon-${size}.png`)).toString('base64');
+      // per row through the window: the first and the last opaque pixel (the outline) is dark ink, and the row reads as
+      // outline, body, window, body, outline: at most 5 runs of the nearest palette colour (no cookie, no chips, no knobs)
+      const rows = await page.evaluate(async ([src, n]) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        const c = new OffscreenCanvas(n, n).getContext('2d')!;
+        c.drawImage(img, 0, 0);
+        const d = c.getImageData(0, 0, n, n).data;
+        const palette = [[0x19, 0x03, 0x00], [0xfb, 0x5e, 0x0d], [0xff, 0xb3, 0x47], [0xff, 0xf8, 0xf2], [0xf2, 0xc9, 0x8e]];
+        const near = (p: number[]) => palette.map((q, i) => [q.reduce((s, v, k) => s + (v - p[k]) ** 2, 0), i]).sort((a, b) => a[0] - b[0])[0][1];
+        const out = [];
+        for (let y = Math.round(n * 0.55); y < Math.round(n * 0.75); y++) {
+          const row = Array.from({ length: n }, (_, x) => [...d.slice((y * n + x) * 4, (y * n + x) * 4 + 4)]).filter((p) => p[3] > 200);
+          const runs = row.map(near).filter((v, i, a) => i === 0 || v !== a[i - 1]).length;
+          out.push({ y, runs, edges: [row[0], row.at(-1)!].map(([r, g, b]) => r + g + b) });
+        }
+        return out;
+      }, [`data:image/png;base64,${png}`, size] as const);
+      for (const { y, runs, edges } of rows) {
+        assert.ok(edges.every((s) => s < 240), `icon-${size} row ${y}: an outline pixel with r+g+b ${edges}`);
+        assert.ok(runs <= 5, `icon-${size} row ${y}: ${runs} colour runs`);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+});
