@@ -28,6 +28,14 @@ async function recordNow(storage: Storage, event: LedgerEvent) {
     all[ingredient]++;
     counted = true;
   };
+  // A returned tracker or unknown cookie counts once per site per browser session; a site has no "|",
+  // and a name is a tracker or unknown, never both, so the keys do not meet.
+  const once = (site: string, name: string) => {
+    const key = `${site}|${name}`;
+    const first = !seen[key];
+    seen[key] = true;
+    return first;
+  };
   // D2: Flour at most once per page load where Cookie Oven did work.
   const work = (page: Page) => {
     if (!page.flour) add(page.site, 'flour');
@@ -44,14 +52,10 @@ async function recordNow(storage: Storage, event: LedgerEvent) {
   }
   if (event.type === 'deleted') {
     Object.values(pages).filter((p) => p.site === event.site).forEach(work);
-    const key = `${event.site}|${event.name}`; // a site has no "|"
-    if (!seen[key]) add(event.site, event.kind === 'marketing' ? 'chocochips' : 'butter'); // a returned tracker counts once per site per browser session
-    seen[key] = true;
+    if (once(event.site, event.name)) add(event.site, event.kind === 'marketing' ? 'chocochips' : 'butter');
   }
   if (event.type === 'unknown') {
-    const key = `${event.site}|${event.name}`; // a name is a tracker or unknown, never both, so the keys do not meet
-    if (!seen[key]) add(event.site, 'salt');
-    seen[key] = true;
+    if (once(event.site, event.name)) add(event.site, 'salt');
   }
   await storage.session.set({ siteCounts, seen, pages });
   if (counted) await storage.local.set({ totals: all });

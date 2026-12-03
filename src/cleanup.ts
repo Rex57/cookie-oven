@@ -24,6 +24,9 @@ export function createCleanup({ cookies, storage }: Deps) {
     return deleted;
   }
 
+  // D3: the site a cookie counts for: its partition's top site, else its own.
+  const siteFor = (cookie: chrome.cookies.Cookie) => siteOf(cookie.partitionKey?.topLevelSite ?? cookie.domain);
+
   // Its own site or its partition's top site is paused (D5).
   const isPaused = (cookie: chrome.cookies.Cookie, paused: string[]) =>
     [cookie.domain, cookie.partitionKey?.topLevelSite].filter((s) => s !== undefined).some((s) => paused.includes(siteOf(s)));
@@ -36,7 +39,7 @@ export function createCleanup({ cookies, storage }: Deps) {
     // D3: a confirmed tracker delete counts for the cookie's site, or its partition's top site; a failed record stops nothing.
     // A store other than the regular one ("0") is a private window's.
     if (kind === 'marketing' || kind === 'analytics') {
-      await record(storage, { type: 'deleted', name: cookie.name, site: siteOf(cookie.partitionKey?.topLevelSite ?? cookie.domain), kind, private: cookie.storeId !== '0' }).catch(() => {});
+      await record(storage, { type: 'deleted', name: cookie.name, site: siteFor(cookie), kind, private: cookie.storeId !== '0' }).catch(() => {});
     }
   }
 
@@ -66,8 +69,7 @@ export function createCleanup({ cookies, storage }: Deps) {
       const { preset, paused } = await readSettings(storage);
       // D5: Salt for an unknown cookie a site sets while the user browses; the sweeps add none.
       if (classify(cookie.name, cookie.domain) === 'unknown' && !isPaused(cookie, paused)) {
-        const site = siteOf(cookie.partitionKey?.topLevelSite ?? cookie.domain);
-        await record(storage, { type: 'unknown', name: cookie.name, site, private: cookie.storeId !== '0' }).catch(() => {});
+        await record(storage, { type: 'unknown', name: cookie.name, site: siteFor(cookie), private: cookie.storeId !== '0' }).catch(() => {});
       }
       await deleteIf(cookie, policyFor(preset).refused, paused);
     },
