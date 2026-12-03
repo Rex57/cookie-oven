@@ -79,6 +79,18 @@ jobs:
         with:
           name: bump
           path: ${{ runner.temp }}/bump
+      # FP: the branch is a fresh copy of main plus the bump; a person's commit on it would be lost, so stop instead.
+      - name: Stop when bump/weekly holds a person's commit
+        shell: bash
+        run: |
+          bot='41898282+github-actions[bot]@users.noreply.github.com'
+          if git rev-parse -q --verify refs/remotes/origin/bump/weekly > /dev/null; then
+            people=$(git log --format='%H %ae' origin/main..origin/bump/weekly | awk -v bot="$bot" '$2 != bot')
+            if [ -n "$people" ]; then
+              echo "::error::bump/weekly holds a commit that is not the bot's, so nothing is pushed: $people. Move it to main in its own pull request, then start the bump by hand."
+              exit 1
+            fi
+          fi
       - name: Open or update the pull request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -99,6 +111,8 @@ jobs:
           git push --force origin HEAD:refs/heads/bump/weekly
           {
             cat "$b/bump.md"
+            echo
+            echo 'Sort new risky names in a commit on main, in its own pull request (vendor/sorted-names.json, and a classifier rule when a name needs one). Then start this workflow by hand (Actions > Weekly bump > Run workflow): bump/weekly is made again from main each run, so do not commit to it.'
             echo
             cat "$b/check.md"
           } > "$RUNNER_TEMP/body.md"
