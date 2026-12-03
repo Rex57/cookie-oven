@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@duckduckgo/autoconsent": "18.16.0",
+    "@fontsource/bodoni-moda": "5.3.0",
     "svelte": "5.59.2",
     "tldts": "7.6.4"
   },

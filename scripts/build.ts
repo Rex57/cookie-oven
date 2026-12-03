@@ -20,12 +20,14 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 copyFileSync(join(root, 'src', `manifest.${target}.json`), join(out, 'manifest.json'));
 copyFileSync(join(root, 'src/popup/popup.html'), join(out, 'popup.html'));
+copyFileSync(join(root, 'src/setup/setup.html'), join(out, 'setup.html'));
 await esbuild.build({
-  entryPoints: { background: join(root, 'src/background.ts'), content: join(root, 'src/content.ts'), popup: join(root, 'src/popup/popup.ts') },
+  entryPoints: { background: join(root, 'src/background.ts'), content: join(root, 'src/content.ts'), popup: join(root, 'src/popup/popup.ts'), setup: join(root, 'src/setup/setup.ts') },
   outdir: out,
   bundle: true,
   format: 'iife',
   target: 'chrome120',
+  loader: { '.woff2': 'file', '.woff': 'file' }, // D6: the bundled font files
   conditions: ['svelte', 'browser'],
   plugins: [
     sveltePlugin(),

@@ -21,17 +21,18 @@ chrome.tabs.onUpdated.addListener((tabId, { status }, tab) => {
   if (status === 'loading' && !/^https?:/.test(tab.url ?? '')) record(chrome.storage, { type: 'closed', tabId, private: false }).catch(() => {});
 });
 
-// D2: the first cleanup at install, with the saved or default preset.
-chrome.runtime.onInstalled.addListener(async ({ reason }) => {
-  if (reason !== 'install') return;
-  await cleanup.resetConsentCookies();
-  await cleanup.sweep();
+// Run 4, D2: the install (not an update) opens the setup page; the first cleanup waits for "Start baking".
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === 'install') chrome.tabs.create({ url: 'setup.html' });
 });
 
-// D3: a stricter preset runs the consent reset and a sweep again.
+// "Start baking" (setupDone becomes true) and a stricter preset (run 2, D3) run the consent reset and a sweep;
+// one change runs them at most once.
 chrome.storage.onChanged.addListener(async (changes, area) => {
-  if (area !== 'local' || !changes.preset) return;
-  if (!isStricter(withDefaults(changes.preset.oldValue), withDefaults(changes.preset.newValue))) return;
+  if (area !== 'local') return;
+  const started = changes.setupDone?.newValue === true && changes.setupDone.oldValue !== true;
+  const stricter = !!changes.preset && isStricter(withDefaults(changes.preset.oldValue), withDefaults(changes.preset.newValue));
+  if (!started && !stricter) return;
   await cleanup.resetConsentCookies();
   await cleanup.sweep();
 });

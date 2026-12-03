@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readSettings, setPaused, setPreset } from '../src/settings.ts';
+import { finishSetup, readSettings, setPaused, setPreset } from '../src/settings.ts';
 import { fakes } from './fakes.ts';
 
 test('empty storage: Ordinary and no paused site (D4)', async () => {
@@ -8,6 +8,20 @@ test('empty storage: Ordinary and no paused site (D4)', async () => {
   const s = await readSettings(deps.storage);
   assert.equal(s.preset.kind, 'ordinary');
   assert.deepEqual(s.paused, []);
+});
+
+test('empty storage: setupDone is false (run 4, D2)', async () => {
+  const { deps } = fakes();
+  assert.equal((await readSettings(deps.storage)).setupDone, false);
+});
+
+test('Start baking saves the preset and setupDone true in one storage.local.set call', async () => {
+  const { deps, calls } = fakes();
+  await finishSetup(deps.storage, { kind: 'plain', analytics: true, marketing: false });
+  assert.deepEqual(calls.filter((c) => c === 'set'), ['set']);
+  const s = await readSettings(deps.storage);
+  assert.deepEqual(s.preset, { kind: 'plain', analytics: true, marketing: false });
+  assert.equal(s.setupDone, true);
 });
 
 test('Custom with no switches saved starts with analytics on and marketing off (D5)', async () => {

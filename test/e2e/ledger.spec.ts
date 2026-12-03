@@ -94,7 +94,7 @@ test('a page on 127.0.0.1 that sets theme shows Salt 1 for this site', async ({ 
   expect(thisSite(await rows(await openPopup()), 'Salt')).toEqual(['1']);
 });
 
-test('install case: theme set in the profile before the extension gives Salt 0 after the install sweep', async ({ server }) => {
+test('install case: theme set in the profile before the extension gives Salt 0 after the first sweep at Start baking (run 4, D2)', async ({ server }) => {
   const dir = mkdtempSync(join(tmpdir(), 'cookie-oven-profile-'));
   const plain = await chromium.launchPersistentContext(dir, { channel: 'chromium' });
   const before = await plain.newPage();
@@ -102,9 +102,11 @@ test('install case: theme set in the profile before the extension gives Salt 0 a
   await before.evaluate(() => { document.cookie = 'theme=dark; path=/; max-age=3600'; document.cookie = '_fbp=1; path=/; max-age=3600'; }); // max-age: a session cookie would not outlive the close
   await plain.close();
 
-  const t0 = Date.now();
   const installed = await launch(dir);
-  await expect.poll(() => installed.worker.evaluate(() => chrome.cookies.getAll({ name: '_fbp' })), { timeout: 10_000, intervals: [25] }).toEqual([]); // the install sweep ran
+  const setup = installed.context.pages().find((p) => p.url().endsWith('/setup.html')) ?? (await installed.context.waitForEvent('page', (p) => p.url().endsWith('/setup.html')));
+  const t0 = Date.now();
+  await setup.getByRole('button', { name: 'Start baking' }).click();
+  await expect.poll(() => installed.worker.evaluate(() => chrome.cookies.getAll({ name: '_fbp' })), { timeout: 10_000, intervals: [25] }).toEqual([]); // the first sweep ran
   const sweepMs = Date.now() - t0;
   test.info().annotations.push({ type: 'install sweep ms', description: String(sweepMs) });
   expect((await installed.worker.evaluate(() => chrome.cookies.getAll({ name: 'theme' }))).length).toBe(1);

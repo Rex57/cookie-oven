@@ -9,6 +9,7 @@
   let site = $state<string>(); // undefined: the active tab is not an http or https page (D6)
   let error = $state('');
   let counts = $state<{ site: Counts; all: Counts }>();
+  let setupDone = $state(true);
 
   // D7: one row per Ingredient, with what it counts (design, ledger row).
   const INGREDIENTS: [keyof Counts, string, string][] = [
@@ -23,6 +24,7 @@
   Promise.all([readSettings(chrome.storage), chrome.tabs.query({ active: true, currentWindow: true })]).then(([settings, [tab]]) => {
     preset = settings.preset;
     paused = settings.paused;
+    setupDone = settings.setupDone;
     if (tab?.url && /^https?:/.test(tab.url)) site = siteOf(tab.url);
     readCounts(chrome.storage, site ?? '').then((c) => (counts = c));
   });
@@ -65,6 +67,7 @@
     </label>
     {#if !site}<p>Cookie Oven does not run on this page.</p>{/if}
     {#if error}<p role="alert">{error}</p>{/if}
+    {#if !setupDone}<button onclick={() => chrome.tabs.create({ url: 'setup.html' })}>Finish setup</button>{/if}
   {/if}
   {#if counts}
     <table>

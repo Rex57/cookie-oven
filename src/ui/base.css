@@ -1,0 +1,23 @@
+/* D6: Bodoni Moda italic, latin only, bundled: no network request. */
+@import '@fontsource/bodoni-moda/latin-600-italic.css';
+
+:root {
+  --cream: #fff8f2;
+  --ink: #190300;
+  --accent: #fb5e0d;
+  --muted: #7d6b62;
+  --tint: #f6ece3;
+  --line: rgba(25, 3, 0, 0.12);
+  --display: 'Bodoni Moda', serif;
+  --sans: system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.35 var(--sans); color: var(--ink); background: var(--cream); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid #2b6cb0; outline-offset: 2px; }
+h1, h2, .display { font-family: var(--display); font-style: italic; font-weight: 600; }
+small { font-size: 12px; color: var(--muted); }
+/* Hard limit: reduce motion stops every animation and transition. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

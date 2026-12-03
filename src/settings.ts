@@ -6,14 +6,19 @@ const DEFAULT_PRESET: Preset = { kind: 'ordinary', analytics: true, marketing: f
 // A saved preset over the default: a missing one, or a missing field, acts as the default.
 export const withDefaults = (preset: unknown): Preset => ({ ...DEFAULT_PRESET, ...(preset as Partial<Preset>) });
 
-export async function readSettings(storage: Pick<typeof chrome.storage, 'local'>): Promise<{ preset: Preset; paused: string[] }> {
-  const { preset, paused } = await storage.local.get(['preset', 'paused']);
-  return { preset: withDefaults(preset), paused: (paused as string[]) ?? [] };
+export async function readSettings(storage: Pick<typeof chrome.storage, 'local'>): Promise<{ preset: Preset; paused: string[]; setupDone: boolean }> {
+  const { preset, paused, setupDone } = await storage.local.get(['preset', 'paused', 'setupDone']);
+  return { preset: withDefaults(preset), paused: (paused as string[]) ?? [], setupDone: setupDone === true };
 }
 
 export async function setPaused(storage: Pick<typeof chrome.storage, 'local'>, site: string, on: boolean) {
   const others = (await readSettings(storage)).paused.filter((s) => s !== site);
   await storage.local.set({ paused: on ? [...others, site] : others });
+}
+
+// "Start baking" (run 4, D2): one write, so the background sees the preset and setupDone in one change.
+export async function finishSetup(storage: Pick<typeof chrome.storage, 'local'>, preset: Preset) {
+  await storage.local.set({ preset, setupDone: true });
 }
 
 export async function setPreset(storage: Pick<typeof chrome.storage, 'local'>, preset: Preset) {
