@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures.ts';
+import { test, expect, front } from './fixtures.ts';
 
 const stored = (worker: import('@playwright/test').Worker): Promise<Record<string, any>> =>
   worker.evaluate(() => chrome.storage.local.get(['preset', 'paused', 'bake']));
@@ -382,6 +382,7 @@ const helpOverlaps = (popup: import('@playwright/test').Page) =>
 test('Help notes do not cover the controls they explain, on the home page with Finish setup and on Ingredients (fix F6)', async ({ context, server, openPopup }) => {
   await (await context.newPage()).goto(`${server}/blank.html`);
   const popup = await openPopup();
+  await front(popup);
   await expect(popup.getByRole('button', { name: 'Finish setup' })).toBeVisible();
   await popup.waitForTimeout(1_000); // the cookie's and the buttons' entry ends
   await popup.getByRole('button', { name: 'Help: what each control does' }).click();
@@ -454,6 +455,7 @@ const farNotes = (popup: import('@playwright/test').Page) =>
 test('each Help note sits nearer to its own control than to any other, on the home page and on Ingredients (N3)', async ({ context, server, openPopup }) => {
   await (await context.newPage()).goto(`${server}/blank.html`);
   const popup = await openPopup();
+  await front(popup);
   await expect(popup.getByRole('button', { name: 'Finish setup' })).toBeVisible();
   await popup.waitForTimeout(1_000);
   await popup.getByRole('button', { name: 'Help: what each control does' }).click();

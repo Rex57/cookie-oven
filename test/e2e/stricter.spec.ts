@@ -1,5 +1,5 @@
 import type { Worker } from '@playwright/test';
-import { test, expect } from './fixtures.ts';
+import { test, expect, front } from './fixtures.ts';
 
 const cookieNames = async (worker: Worker) => (await worker.evaluate(() => chrome.cookies.getAll({}))).map((c) => c.name).sort();
 const setPreset = (worker: Worker, kind: string) => worker.evaluate((kind) => chrome.storage.local.set({ preset: { kind, analytics: true, marketing: false } }), kind);
@@ -53,6 +53,7 @@ test('through the order: _ga set under Ordinary is gone within 2 s after an orde
   await page.waitForTimeout(500);
   expect(await cookieNames(worker)).toEqual(['_ga', 'theme']); // Ordinary keeps them
   const popup = await openPopup();
+  await front(popup);
   await popup.getByRole('button', { name: 'Make an order' }).click();
   await popup.getByRole('button', { name: 'Next card' }).click();
   const t0 = Date.now();

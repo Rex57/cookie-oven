@@ -85,3 +85,10 @@ export const test = base.extend<{ context: BrowserContext; worker: Worker; exten
 });
 
 export { expect } from '@playwright/test';
+
+// Linux headless Chromium draws no inactive tab: a new animation there never starts, and a click waits for a still
+// element (the CI runner). A test that needs the popup drawn brings it to the front once it has read the active tab.
+export async function front(popup: Page) {
+  await popup.locator('.site').waitFor(); // shown when the popup has its settings and the active tab
+  await popup.bringToFront();
+}

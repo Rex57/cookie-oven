@@ -2,7 +2,7 @@ import { chromium, type Page, type Worker } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { dist, test, expect } from './fixtures.ts';
+import { dist, test, expect, front } from './fixtures.ts';
 
 const totals = (worker: Worker) => worker.evaluate(async () => (await chrome.storage.local.get(['totals'])).totals as Record<string, number> | undefined);
 // The packages' text names on one tab of the Ingredients page: "Chocochips: 1 ad trackers deleted" gives ['Chocochips', '1'].
@@ -118,6 +118,7 @@ test('_fbp set and deleted twice counts Chocochips 1; after a browser restart th
   const second = await launch(dir);
   await (await second.context.newPage()).goto(`${server}/blank.html`);
   const popup = await second.openPopup();
+  await front(popup);
   await expect.poll(async () => counts(await rows(popup))).toEqual(['0', '1']);
   await second.context.close();
 });

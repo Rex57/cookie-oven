@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures.ts';
+import { test, expect, front } from './fixtures.ts';
 
 // Art round 1 (owner decision ART-1): the butter stick, the open oven door, the baking tray.
 
@@ -40,6 +40,7 @@ const trayOut = (popup: import('@playwright/test').Page) =>
   );
 
 const bake = async (popup: import('@playwright/test').Page) => {
+  await front(popup);
   await popup.getByRole('button', { name: 'Make an order' }).click();
   await popup.getByRole('button', { name: 'Place order: Ordinary' }).click();
   return trayOut(popup);
