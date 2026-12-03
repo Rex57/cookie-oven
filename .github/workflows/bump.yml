@@ -23,10 +23,10 @@ jobs:
     outputs:
       check: ${{ steps.check.outcome }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
           cache: npm
@@ -59,7 +59,7 @@ jobs:
             tail -n 60 "$RUNNER_TEMP/check.log" || true
             echo '```'
           } > "$RUNNER_TEMP/bump/check.md"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bump
           path: ${{ runner.temp }}/bump/
@@ -71,11 +71,11 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: bump
           path: ${{ runner.temp }}/bump
