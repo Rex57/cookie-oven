@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
@@ -19,6 +19,25 @@ test('the chromium target writes a manifest with the four design limits', () => 
   assert.equal(m.externally_connectable, undefined);
   assert.equal(m.content_security_policy, undefined);
   for (const f of ['background.js', 'content.js']) assert.ok(readFileSync(join(root, 'dist/chromium', f)).length > 0);
+});
+
+// The width and height in a PNG's IHDR chunk.
+const pngSize = (file: string) => {
+  const b = readFileSync(file);
+  return [b.readUInt32BE(16), b.readUInt32BE(20)];
+};
+
+test('the manifest names the oven icon at 16, 32, 48 and 128 px for the extension and the action, each PNG has its size, and no art sheet ships (D5)', () => {
+  const run = build('--target', 'chromium');
+  assert.equal(run.status, 0, run.stderr);
+  const m = JSON.parse(readFileSync(join(root, 'dist/chromium/manifest.json'), 'utf8'));
+  const icons = { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png', 48: 'icons/icon-48.png', 128: 'icons/icon-128.png' };
+  assert.deepEqual(m.icons, icons);
+  assert.deepEqual(m.action.default_icon, icons);
+  for (const [size, file] of Object.entries(icons)) assert.deepEqual(pngSize(join(root, 'dist/chromium', file)), [+size, +size], file);
+  const shipped = readdirSync(join(root, 'dist/chromium'), { recursive: true }).map(String);
+  assert.deepEqual(shipped.filter((f) => /sheet/i.test(f)), []);
+  for (const f of shipped.filter((f) => /\.(js|html)$/.test(f))) assert.doesNotMatch(readFileSync(join(root, 'dist/chromium', f), 'utf8'), /art sheet/i, f);
 });
 
 // Cookie Oven's own code in the unminified bundle: the sections esbuild marks with "// src/...".

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fly } from 'svelte/transition';
   import { PRESETS, type Preset } from '../presets.ts';
+  import Cookie from '../art/Cookie.svelte';
   import { T } from './motion.ts';
 
   // The swipe cards of the setup page and the order phone: the preset in, the chosen preset out (bind:preset).
@@ -45,6 +46,7 @@
 >
   {#key card.id}
     <div class="face" in:fly={{ x: 120 * dir, duration: 300 * T }}>
+      <Cookie {preset} size={110} label="{card.name} cookie" />
       <b class="display">{card.name}</b>
       <small>{card.label}</small>
     </div>
