@@ -41,3 +41,19 @@ test('order states', async ({ context, server, openPopup }) => {
   await popup.waitForTimeout(2_000);
   await shot('order-served');
 });
+
+test('ingredients', async ({ context, worker, server, openPopup }) => {
+  const page = await context.newPage();
+  await page.goto(`${server}/blank.html`);
+  await page.evaluate(() => ['_fbp', '_ga', 'theme'].forEach((n) => (document.cookie = `${n}=1; path=/`)));
+  await worker.evaluate(() => chrome.storage.local.set({ totals: { flour: 214, sugar: 187, chocochips: 1032, butter: 644, eggs: 23, salt: 2410 } }));
+  const popup = await openPopup();
+  await popup.setViewportSize({ width: 380, height: 560 });
+  await popup.getByRole('button', { name: 'Ingredients' }).click();
+  await popup.waitForTimeout(1_200);
+  await popup.screenshot({ path: `${process.env.SHOTS}/ingredients-site.png` });
+  await popup.getByRole('tab', { name: 'All time' }).click();
+  await popup.getByRole('button', { name: /^Chocochips:/ }).hover();
+  await popup.waitForTimeout(300);
+  await popup.screenshot({ path: `${process.env.SHOTS}/ingredients-all.png` });
+});

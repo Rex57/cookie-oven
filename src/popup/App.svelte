@@ -12,6 +12,7 @@
   import Cards from '../ui/Cards.svelte';
   import { T } from '../ui/motion.ts';
   import Help from './Help.svelte';
+  import Ingredients from './Ingredients.svelte';
 
   let preset = $state<Preset>();
   let paused = $state<string[]>([]);
@@ -28,21 +29,13 @@
   let pending = $state<{ preset: Preset; seed: number }>();
   let phoneEl = $state<HTMLElement>();
   let orderBtn = $state<HTMLButtonElement>();
+  let ingredientsBtn = $state<HTMLButtonElement>();
+  let page = $state<'home' | 'ingredients'>('home');
   const isPaused = $derived(!!site && paused.includes(site));
   const card = $derived(PRESETS.find((p) => p.id === preset?.kind)!);
   const choiceName = $derived(PRESETS.find((p) => p.id === choice?.kind)?.name);
   const showCookie = $derived(stage === 'idle' || stage === 'phone' || stage === 'serve');
   const baking = $derived(stage === 'oven' || stage === 'open' || stage === 'tray');
-
-  // D7: one row per Ingredient, with what it counts (design, ledger row).
-  const INGREDIENTS: [keyof Counts, string, string][] = [
-    ['flour', 'Flour', 'Page visits where it did work'],
-    ['sugar', 'Sugar', 'Pop-ups answered'],
-    ['chocochips', 'Chocochips', 'Ad trackers deleted'],
-    ['butter', 'Butter', 'Analytics trackers deleted'],
-    ['eggs', 'Eggs', 'Pop-ups hidden'],
-    ['salt', 'Salt', 'Unknown cookies left alone'],
-  ];
 
   Promise.all([readSettings(chrome.storage), chrome.tabs.query({ active: true, currentWindow: true })]).then(([settings, [tab]]) => {
     ({ preset, paused, setupDone, seed } = settings);
@@ -60,7 +53,13 @@
     ({ preset, paused } = await readSettings(chrome.storage));
   }
   const pause = () => save(() => setPaused(chrome.storage, site!, !isPaused));
-  const show = (id: string) => document.getElementById(id)?.scrollIntoView();
+  // The cookie rolls out to the left and the packages come in (prototype roll).
+  const roll = () => ({ duration: 750 * T, css: (t: number) => `transform: translateX(${(t - 1) * 420}px) rotate(${(t - 1) * 360}deg)` });
+  async function home() {
+    page = 'home';
+    await tick();
+    ingredientsBtn?.focus();
+  }
 
   function openPhone() {
     error = '';
@@ -117,7 +116,8 @@
     </div>
     {#if !site}<p id="why" class="why">Cookie Oven does not run on this page.</p>{/if}
     <main>
-      <section class="home">
+      {#if page === 'home'}
+      <section class="home" in:roll out:roll>
         <div class="stage">
           <div data-help="Your cookie. More chips: more cookies allowed.">
             {#if showCookie}
@@ -138,20 +138,11 @@
         {#if !setupDone}<button class="finish" data-help="Finish the setup: pick your first cookie." onclick={() => chrome.tabs.create({ url: 'setup.html' })}>Finish setup</button>{/if}
         <div class="actions">
           <button class="primary" bind:this={orderBtn} data-help="Pick a new cookie: a new cookie rule for all sites." data-help-pos="above" disabled={stage !== 'idle'} onclick={openPhone}>Make an order</button>
-          <button class="secondary" data-help="See what Cookie Oven did." data-help-pos="above" disabled={stage !== 'idle'} onclick={() => show('ingredients')}>Ingredients</button>
+          <button class="secondary" bind:this={ingredientsBtn} data-help="See what Cookie Oven did." data-help-pos="above" disabled={stage !== 'idle' || !counts} onclick={() => (page = 'ingredients')}>Ingredients</button>
         </div>
       </section>
-      <!-- Until T-5: the counts table. -->
-      {#if counts}
-        <table id="ingredients">
-          <caption>Ingredients</caption>
-          <thead><tr><th scope="col">Ingredient</th><th scope="col">Counts</th><th scope="col">This site</th><th scope="col">All time</th></tr></thead>
-          <tbody>
-            {#each INGREDIENTS as [key, name, meaning] (key)}
-              <tr><th scope="row">{name}</th><td>{meaning}</td><td>{site ? counts.site[key] : ''}</td><td>{counts.all[key]}</td></tr>
-            {/each}
-          </tbody>
-        </table>
+      {:else if counts}
+        <Ingredients {counts} {site} onback={home} />
       {/if}
       {#if stage === 'phone' && choice}
         <div class="backdrop" role="presentation" onclick={closePhone} transition:fade={{ duration: 200 * T }}></div>
@@ -179,8 +170,8 @@
   .pause[aria-pressed='true'] { background: var(--ink); color: var(--cream); }
   .pause:disabled { opacity: 0.5; cursor: default; }
   .why { margin: 0; padding: 4px 14px; font-size: 12px; color: var(--muted); background: var(--tint); }
-  main { position: relative; flex: 1; overflow-y: auto; }
-  .home { min-height: 100%; display: flex; flex-direction: column; align-items: center; padding-top: 4px; }
+  main { position: relative; flex: 1; overflow: hidden; }
+  .home { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 4px; }
   h2 { margin: 12px 0 0; font-size: 28px; }
   .label { margin: 2px 0 0; color: var(--muted); }
   .label.paused { color: var(--accent); font-weight: 600; }
@@ -198,9 +189,4 @@
   .x { border: 0; background: var(--tint); border-radius: 50%; width: 28px; height: 28px; }
   .body { flex: 1; min-height: 0; overflow-y: auto; }
   .orderbtn { border: 0; border-radius: 999px; padding: 12px; background: var(--accent); color: #fff; font-size: 17px; }
-  table { width: calc(100% - 28px); margin: 0 14px 14px; border-collapse: collapse; font-size: 13px; }
-  caption { text-align: left; font-weight: bold; padding-bottom: 4px; }
-  th, td { text-align: left; padding: 2px 4px; vertical-align: top; }
-  td:nth-child(n + 3), thead th:nth-child(n + 3) { text-align: right; }
-  td:nth-child(2) { color: var(--muted); }
 </style>
