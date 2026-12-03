@@ -48,7 +48,7 @@
           <span class="display">{name}</span>
         </button>
         {#if tip === key}
-          <div class="tip" role="tooltip"><b>{num(shown[key])}</b> {what}<br /><small>{view === 'site' ? 'on this site' : 'all time'}</small></div>
+          <div class="tip" class:below={i < 3} role="tooltip"><b>{num(shown[key])}</b> {what}<br /><small>{view === 'site' ? 'on this site' : 'all time'}</small></div>
         {/if}
       </div>
     {/each}
@@ -69,5 +69,6 @@
   .pkg { width: 100%; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 14px; padding: 4px 2px; border-radius: 12px; }
   .pkg:hover { background: var(--tint); }
   .tip { position: absolute; z-index: 5; left: 50%; bottom: 100%; transform: translateX(-50%); width: 150px; background: var(--ink); color: #fff; border-radius: 10px; padding: 6px 8px; font-size: 12px; text-align: center; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25); }
+  .tip.below { bottom: auto; top: 100%; } /* fix F14: the top row's tip opens below, clear of the Period buttons */
   .tip small { color: #f3d9c8; }
 </style>
