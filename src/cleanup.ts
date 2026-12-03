@@ -1,4 +1,5 @@
 import { classify } from './classifier.ts';
+import { record } from './ledger.ts';
 import { policyFor } from './presets.ts';
 import { readSettings } from './settings.ts';
 import { siteOf } from './site.ts';
@@ -20,13 +21,26 @@ export function createCleanup({ cookies, storage }: Deps) {
       deleted = (await cookies.remove(details)) !== null && !(await cookies.get(details));
     } catch {}
     if (globalThis.__DEV__) console.log(`Cookie Oven: ${deleted ? 'deleted' : 'failed to delete'} ${cookie.name} on ${cookie.domain}`);
+    return deleted;
   }
 
-  // Deletes the cookie when its class is one of `classes`, unless its own site or its partition's top site is paused (D5).
+  // D3: the site a cookie counts for: its partition's top site, else its own.
+  const siteFor = (cookie: chrome.cookies.Cookie) => siteOf(cookie.partitionKey?.topLevelSite ?? cookie.domain);
+
+  // Its own site or its partition's top site is paused (D5).
+  const isPaused = (cookie: chrome.cookies.Cookie, paused: string[]) =>
+    [cookie.domain, cookie.partitionKey?.topLevelSite].filter((s) => s !== undefined).some((s) => paused.includes(siteOf(s)));
+
+  // Deletes the cookie when its class is one of `classes`, unless it is paused.
   async function deleteIf(cookie: chrome.cookies.Cookie, classes: Set<string>, paused: string[]) {
-    if (!classes.has(classify(cookie.name, cookie.domain))) return;
-    const sites = [cookie.domain, cookie.partitionKey?.topLevelSite].filter((s) => s !== undefined).map(siteOf);
-    if (!sites.some((s) => paused.includes(s))) await remove(cookie);
+    const kind = classify(cookie.name, cookie.domain);
+    if (!classes.has(kind)) return;
+    if (isPaused(cookie, paused) || !(await remove(cookie))) return;
+    // D3: a confirmed tracker delete counts for the cookie's site, or its partition's top site; a failed record stops nothing.
+    // A store other than the regular one ("0") is a private window's.
+    if (kind === 'marketing' || kind === 'analytics') {
+      await record(storage, { type: 'deleted', name: cookie.name, site: siteFor(cookie), kind, private: cookie.storeId !== '0' }).catch(() => {});
+    }
   }
 
   // Every cookie of every store, partitioned ones included; the storage.session flag stays set until the job ends,
@@ -53,6 +67,10 @@ export function createCleanup({ cookies, storage }: Deps) {
     async onCookieChanged({ removed, cookie }: chrome.cookies.CookieChangeInfo) {
       if (removed) return; // every cause, our own deletes and overwrites included
       const { preset, paused } = await readSettings(storage);
+      // D5: Salt for an unknown cookie a site sets while the user browses; the sweeps add none.
+      if (classify(cookie.name, cookie.domain) === 'unknown' && !isPaused(cookie, paused)) {
+        await record(storage, { type: 'unknown', name: cookie.name, site: siteFor(cookie), private: cookie.storeId !== '0' }).catch(() => {});
+      }
       await deleteIf(cookie, policyFor(preset).refused, paused);
     },
     sweep,

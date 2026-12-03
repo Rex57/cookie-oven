@@ -1,6 +1,7 @@
 import { evalSnippets, filterCompactRules } from '@duckduckgo/autoconsent';
 import compactRules from '@duckduckgo/autoconsent/rules/compact-rules.json' with { type: 'json' };
 import fullRules from '@duckduckgo/autoconsent/rules/rules.json' with { type: 'json' };
+import { record } from './ledger.ts';
 import { policyFor } from './presets.ts';
 import { readSettings } from './settings.ts';
 import { siteOf } from './site.ts';
@@ -8,7 +9,7 @@ import { siteOf } from './site.ts';
 type Deps = {
   runtime: Pick<typeof chrome.runtime, 'id'>;
   scripting: Pick<typeof chrome.scripting, 'executeScript'>;
-  storage: Pick<typeof chrome.storage, 'local'>;
+  storage: Pick<typeof chrome.storage, 'local' | 'session'>;
 };
 
 // Answers one autoconsent content-script message; undefined means no reply.
@@ -19,6 +20,8 @@ export async function handleConsentMessage(
 ) {
   if (sender.id !== runtime.id || !sender.tab || !sender.url) return;
   if (msg.type === 'init') {
+    // D2: the main frame starts the tab's page; not awaited, so a slow or failed record never holds or changes the reply.
+    if (sender.frameId === 0) record(storage, { type: 'page', tabId: sender.tab.id!, site: siteOf(sender.tab.url ?? sender.url), private: !!sender.tab.incognito }).catch(() => {});
     const { preset, paused } = await readSettings(storage);
     // D3: only accept needs the full rules; compact rules cannot opt in.
     const optIn = policyFor(preset).answer === 'accept';
@@ -56,13 +59,17 @@ export async function handleConsentMessage(
       return { type: 'evalResp', id: msg.id, result: false };
     }
   }
-  // Results and done get no reply in run 1 (the ledger takes them in run 3).
+  // Results and done get no reply.
+  if (msg.type === 'autoconsentDone') {
+    // isCosmetic comes from the rule: after an accept click the pop-up was answered, not hidden.
+    const hidden = !!msg.isCosmetic && policyFor((await readSettings(storage)).preset).answer === 'reject';
+    if (globalThis.__DEV__ && hidden) console.log(`Cookie Oven: hid ${msg.cmp} pop-up on ${sender.url}`);
+    await record(storage, { type: 'popup', tabId: sender.tab.id!, hidden, private: !!sender.tab.incognito }).catch(() => {});
+    return;
+  }
   if (globalThis.__DEV__) {
     if (msg.type === 'optOutResult' || msg.type === 'optInResult') {
       console.log(`Cookie Oven: ${msg.cmp} ${msg.type === 'optInResult' ? 'accept' : 'reject'}${msg.result ? '' : ' failed'} on ${sender.url}`);
-    } else if (msg.type === 'autoconsentDone' && msg.isCosmetic && policyFor((await readSettings(storage)).preset).answer === 'reject') {
-      // isCosmetic comes from the rule: after an accept click the pop-up was answered, not hidden.
-      console.log(`Cookie Oven: hid ${msg.cmp} pop-up on ${sender.url}`);
     } else if (msg.type === 'autoconsentError') {
       console.log(`Cookie Oven: error on ${sender.url}`, msg.details);
     }

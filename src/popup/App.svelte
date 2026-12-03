@@ -1,5 +1,6 @@
 <script lang="ts">
   import { PRESETS, type Preset } from '../presets.ts';
+  import { readCounts, type Counts } from '../ledger.ts';
   import { readSettings, setPaused, setPreset } from '../settings.ts';
   import { siteOf } from '../site.ts';
 
@@ -7,11 +8,23 @@
   let paused = $state<string[]>([]);
   let site = $state<string>(); // undefined: the active tab is not an http or https page (D6)
   let error = $state('');
+  let counts = $state<{ site: Counts; all: Counts }>();
+
+  // D7: one row per Ingredient, with what it counts (design, ledger row).
+  const INGREDIENTS: [keyof Counts, string, string][] = [
+    ['flour', 'Flour', 'Page visits where it did work'],
+    ['sugar', 'Sugar', 'Pop-ups answered'],
+    ['chocochips', 'Chocochips', 'Ad trackers deleted'],
+    ['butter', 'Butter', 'Analytics trackers deleted'],
+    ['eggs', 'Eggs', 'Pop-ups hidden'],
+    ['salt', 'Salt', 'Unknown cookies left alone'],
+  ];
 
   Promise.all([readSettings(chrome.storage), chrome.tabs.query({ active: true, currentWindow: true })]).then(([settings, [tab]]) => {
     preset = settings.preset;
     paused = settings.paused;
     if (tab?.url && /^https?:/.test(tab.url)) site = siteOf(tab.url);
+    readCounts(chrome.storage, site ?? '').then((c) => (counts = c));
   });
 
   async function save(write: () => Promise<void>) {
@@ -53,6 +66,17 @@
     {#if !site}<p>Cookie Oven does not run on this page.</p>{/if}
     {#if error}<p role="alert">{error}</p>{/if}
   {/if}
+  {#if counts}
+    <table>
+      <caption>Ingredients</caption>
+      <thead><tr><th scope="col">Ingredient</th><th scope="col">Counts</th><th scope="col">This site</th><th scope="col">All time</th></tr></thead>
+      <tbody>
+        {#each INGREDIENTS as [key, name, meaning] (key)}
+          <tr><th scope="row">{name}</th><td>{meaning}</td><td>{site ? counts.site[key] : ''}</td><td>{counts.all[key]}</td></tr>
+        {/each}
+      </tbody>
+    </table>
+  {/if}
 </main>
 
 <style>
@@ -61,4 +85,9 @@
   fieldset { border: 1px solid #ccc; margin: 0 0 12px; padding: 8px; }
   label { display: block; padding: 4px 0; }
   .preset span { display: block; margin-left: 24px; color: #555; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  caption { text-align: left; font-weight: bold; padding-bottom: 4px; }
+  th, td { text-align: left; padding: 2px 4px; vertical-align: top; }
+  td:nth-child(n + 3), thead th:nth-child(n + 3) { text-align: right; }
+  td:nth-child(2) { color: #555; }
 </style>
