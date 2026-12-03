@@ -20,14 +20,22 @@
       const [x, y, w, h] = [r.left - box.left, r.top - box.top, r.width, r.height];
       // the badge sits at the control's top-left corner; data-help-badge="end" puts it after the control (F7: the site
       // name's text starts at its box edge, so a corner badge would cover it)
-      const end = el.dataset.helpBadge === 'end';
-      return { n: i + 1, text: el.dataset.help!, x, y, w, h, end, badge: end ? { left: x + w + 6, top: y + h / 2 - 10 } : { left: Math.max(x - 10, 2), top: Math.max(y - 10, 2) } };
+      return { n: i + 1, text: el.dataset.help!, x, y, w, h, end: false, badge: { left: Math.max(x - 10, 2), top: Math.max(y - 10, 2) }, wantsEnd: el.dataset.helpBadge === 'end' };
     });
+  // F8: the end place is taken only when the badge (20 px, 6 px off the control) ends before the next marked control on its row
+  for (const m of rects) {
+    if (!m.wantsEnd) continue;
+    m.badge.top = Math.max(m.y - 20, 2); // the corner place, above the name so it covers no text
+    const left = m.x + m.w + 6;
+    if (rects.some((o) => o !== m && o.x + o.w > m.x + m.w && o.y < m.y + m.h && m.y < o.y + o.h && o.x < left + 20 + 6) || left + 20 > BW - 2) continue;
+    m.end = true;
+    m.badge = { left, top: m.y + m.h / 2 - 10 };
+  }
   const dist2 = (x: number, y: number, m: (typeof rects)[number]) => Math.max(m.x - x, 0, x - m.x - m.w) ** 2 + Math.max(m.y - y, 0, y - m.y - m.h) ** 2;
   // fix F6: every marked control (with its ring), "Got it" and each placed note are taken; a note never covers them.
   // N3: a good spot is free and its centre is nearer to the note's own control than to any other; a note takes the good
   // spot nearest its control (the widest note on a tie). The notes with the fewest good spots are placed first.
-  function spots(i: number, height: (w: number) => number, taken: Rect[], k: number) {
+  function spots(i: number, height: (w: number) => number, taken: Rect[], k: number, strict = true) {
     const m = rects[i], out: { r: Rect; score: number }[] = [];
     for (const w of WIDTHS) {
       const nh = height(w);
@@ -39,7 +47,7 @@
           if (!free) continue;
           const [cx, cy] = [left + w / 2, top + nh / 2];
           const own = dist2(cx, cy, m);
-          for (let j = 0; j < rects.length; j++) if (j !== i && dist2(cx, cy, rects[j]) <= own) free = false;
+          if (strict) for (let j = 0; j < rects.length; j++) if (j !== i && dist2(cx, cy, rects[j]) <= own) free = false;
           if (free) out.push({ r: { left, top, w, h: nh }, score: Math.sqrt(own) + (172 - w) / 8 });
         }
       }
@@ -50,7 +58,12 @@
   function place(height: (i: number, w: number) => number, k = 1) {
     const fixed: Rect[] = [...rects.map((m) => ({ left: m.x - 6, top: m.y - 6, w: m.w + 12, h: m.h + 12 })), ...rects.filter((m) => m.end).map((m) => ({ ...m.badge, w: 20, h: 20 })), { left: BW - 160, top: 4, w: 156, h: 36 }]; // "Privacy" and "Got it"
     // the good spots of each note, best first, found once; the search skips those that hit a note already placed
-    const good = rects.map((_, i) => spots(i, (w) => height(i, w), fixed, k).sort((a, b) => a.score - b.score));
+    // a note with no good spot (a long site name can crowd its neighbours) takes the nearest free spot, not a pile at the corner
+    const good = rects.map((_, i) => {
+      const h = (w: number) => height(i, w);
+      const s = spots(i, h, fixed, k);
+      return (s.length ? s : spots(i, h, fixed, k, false)).sort((a, b) => a.score - b.score);
+    });
     const order = rects.map((_, i) => i).sort((a, b) => good[a].length - good[b].length);
     // depth-first: each note tries its best few free spots in turn, so one note's pick never leaves another with none;
     // when no full layout is found within the budget, the deepest partial one wins and the rest sit at the corner

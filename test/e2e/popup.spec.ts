@@ -488,3 +488,27 @@ test('the site name lines up with the logo, 360 px wide; in Help its badge sits 
   });
   expect(covered).toBe(0);
 });
+
+test('a long site name: in Help no badge covers a control, the name or another badge, and no note covers another note (F8)', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`http://www.the-very-long-online-cookie-shop-name.com:${new URL(server).port}/blank.html`);
+  const popup = await openPopup();
+  await popup.setViewportSize({ width: 360, height: 560 });
+  await expect(popup.locator('.site span')).toContainText('the-very-long-online-cookie-shop-name');
+  await popup.getByRole('button', { name: 'Help: what each control does' }).click();
+  await expect(popup.getByRole('button', { name: 'Got it' })).toBeFocused();
+  const bad = await popup.evaluate(() => {
+    const hit = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const badges = [...document.querySelectorAll('.badge')].map((b) => b.getBoundingClientRect());
+    const marks = [...document.querySelectorAll('[data-help]')].filter((e) => e.getClientRects().length);
+    const notes = [...document.querySelectorAll('[role="dialog"] li')].map((e) => e.getBoundingClientRect());
+    const text = (e: Element) => (e.matches('.site span') ? (() => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); })() : e.getBoundingClientRect());
+    const out: string[] = [];
+    badges.forEach((b, i) => {
+      marks.forEach((m, j) => (j !== i || m.matches(".site span")) && hit(b, text(m)) && out.push(`badge ${i + 1} covers control ${j + 1}`));
+      badges.forEach((o, j) => j > i && hit(b, o) && out.push(`badge ${i + 1} covers badge ${j + 1}`));
+    });
+    notes.forEach((n, i) => notes.forEach((o, j) => j > i && hit(n, o) && out.push(`note ${i + 1} covers note ${j + 1}`)));
+    return out;
+  });
+  expect(bad).toEqual([]);
+});

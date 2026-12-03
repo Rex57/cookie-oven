@@ -29,7 +29,7 @@ export const test = base.extend<{ context: BrowserContext; worker: Worker; exten
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
       // facebook.com resolves to the test server, for the login-site cases; www.example.com too, for the store screenshots.
-      args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`, '--host-resolver-rules=MAP facebook.com 127.0.0.1, MAP *.facebook.com 127.0.0.1, MAP www.example.com 127.0.0.1'],
+      args: [`--disable-extensions-except=${dist}`, `--load-extension=${dist}`, '--host-resolver-rules=MAP facebook.com 127.0.0.1, MAP *.facebook.com 127.0.0.1, MAP www.example.com 127.0.0.1, MAP www.the-very-long-online-cookie-shop-name.com 127.0.0.1'],
       ignoreHTTPSErrors: true, // the facebook fixture's self-signed certificate
     });
     await use(context);
