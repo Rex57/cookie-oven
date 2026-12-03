@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pkg from '../package.json' with { type: 'json' };
 
@@ -180,8 +181,17 @@ test('the release background.js holds none of the log lines that a --dev build h
 });
 
 test('with no zip command on PATH the build exits non-zero and its message names zip', () => {
-  const run = spawnSync(process.execPath, ['scripts/build.ts', '--target', 'chromium'], { cwd: root, encoding: 'utf8', env: { PATH: '/nonexistent' } });
-  assert.notEqual(run.status, 0);
-  assert.match(run.stderr, /zip command/);
-  assert.equal(existsSync(zipFile), false);
+  // The failed build removes the old zip: keep a copy and put it back, so the test leaves dist/ as it found it.
+  const had = existsSync(zipFile);
+  const kept = join(mkdtempSync(join(tmpdir(), 'cookie-oven-zip-')), 'kept.zip');
+  if (had) copyFileSync(zipFile, kept);
+  try {
+    const run = spawnSync(process.execPath, ['scripts/build.ts', '--target', 'chromium'], { cwd: root, encoding: 'utf8', env: { PATH: '/nonexistent' } });
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /zip command/);
+    assert.equal(existsSync(zipFile), false);
+  } finally {
+    if (had) copyFileSync(kept, zipFile);
+  }
+  assert.equal(existsSync(zipFile), had);
 });
