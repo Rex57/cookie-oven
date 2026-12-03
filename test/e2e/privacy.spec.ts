@@ -35,3 +35,16 @@ for (const how of ['mouse', 'keyboard'] as const) {
     await opensPrivacy(context, popup, popup.getByRole('dialog', { name: 'What each control does' }).getByRole('link', { name: 'Privacy' }), how);
   });
 }
+
+test('in Help, Privacy comes before Got it in the tab order, as on screen; the first focus stays on Got it (F5)', async ({ openPopup }) => {
+  const popup = await openPopup();
+  await popup.getByRole('button', { name: 'Help: what each control does' }).click();
+  const dialog = popup.getByRole('dialog', { name: 'What each control does' });
+  const [privacy, gotIt] = [dialog.getByRole('link', { name: 'Privacy' }), dialog.getByRole('button', { name: 'Got it' })];
+  await expect(gotIt).toBeFocused();
+  expect(await dialog.locator('a, button').evaluateAll((els) => els.map((e) => e.textContent!.trim()))).toEqual(['Privacy', 'Got it']);
+  await popup.keyboard.press('Shift+Tab');
+  await expect(privacy).toBeFocused();
+  await popup.keyboard.press('Tab');
+  await expect(gotIt).toBeFocused();
+});

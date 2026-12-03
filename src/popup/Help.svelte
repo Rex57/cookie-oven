@@ -103,8 +103,8 @@
   <ol>
     {#each marks as m (m.n)}<li class="note" bind:this={notes[m.n - 1]} style:left="{m.left}px" style:top="{m.top}px" style:width="{m.nw}px"><b aria-hidden="true">{m.n}</b> {m.text}</li>{/each}
   </ol>
-  <button class="close" bind:this={closeBtn} onclick={onclose}>{chrome.i18n.getMessage('gotIt')}</button>
   <a class="privacy" href="privacy.html" target="_blank">{chrome.i18n.getMessage('privacy')}</a>
+  <button class="close" bind:this={closeBtn} onclick={onclose}>{chrome.i18n.getMessage('gotIt')}</button>
 </div>
 
 <style>
