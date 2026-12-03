@@ -64,6 +64,14 @@
     ingredientsBtn?.focus();
   }
 
+  // Finish setup: the open setup tab gets the focus; only with none does a new one open (fix F15).
+  async function finishSetup() {
+    const [open] = await chrome.tabs.query({ url: chrome.runtime.getURL('setup.html') });
+    if (open?.id === undefined) return void chrome.tabs.create({ url: 'setup.html' });
+    await chrome.tabs.update(open.id, { active: true });
+    await chrome.windows.update(open.windowId, { focused: true });
+  }
+
   function openPhone() {
     error = '';
     choice = { ...preset! };
@@ -144,7 +152,7 @@
           <p class="label" class:paused={isPaused}>{isPaused ? 'Paused on this site' : card.label}</p>
         </div>
         {#if error}<p role="alert">{error}</p>{/if}
-        {#if !setupDone}<button class="finish" out:fade|global={{ duration: 200 * T }} data-help="Finish the setup: pick your first cookie." onclick={() => chrome.tabs.create({ url: 'setup.html' })}>Finish setup</button>{/if}
+        {#if !setupDone}<button class="finish" out:fade|global={{ duration: 200 * T }} data-help="Finish the setup: pick your first cookie." onclick={finishSetup}>Finish setup</button>{/if}
         <div class="actions" out:fade|global={{ duration: 200 * T }} in:fade|global={{ duration: 300 * T, delay: 400 * T }}>
           <button class="primary" bind:this={orderBtn} data-help="Pick a new cookie: a new cookie rule for all sites." data-help-pos="above" disabled={stage !== 'idle'} onclick={openPhone}>Make an order</button>
           <button class="secondary" bind:this={ingredientsBtn} data-help="See what Cookie Oven did." data-help-pos="above" disabled={stage !== 'idle' || !counts} onclick={() => (page = 'ingredients')}>Ingredients</button>
