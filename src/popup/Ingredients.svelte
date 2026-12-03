@@ -14,13 +14,14 @@
   $effect(() => back?.focus());
 
   // D7: what each package counts (design, ledger row).
-  const ITEMS: [keyof Counts, string, string][] = [
-    ['flour', 'Flour', 'page visits where Cookie Oven did work'],
-    ['sugar', 'Sugar', 'cookie pop-ups answered'],
-    ['chocochips', 'Chocochips', 'ad trackers deleted'],
-    ['butter', 'Butter', 'analytics trackers deleted'],
-    ['eggs', 'Eggs', 'pop-ups hidden'],
-    ['salt', 'Salt', 'unknown cookies left alone'],
+  // fix F13: [key, name, what for many, what for one]
+  const ITEMS: [keyof Counts, string, string, string][] = [
+    ['flour', 'Flour', 'page visits where Cookie Oven did work', 'page visit where Cookie Oven did work'],
+    ['sugar', 'Sugar', 'cookie pop-ups answered', 'cookie pop-up answered'],
+    ['chocochips', 'Chocochips', 'ad trackers deleted', 'ad tracker deleted'],
+    ['butter', 'Butter', 'analytics trackers deleted', 'analytics tracker deleted'],
+    ['eggs', 'Eggs', 'pop-ups hidden', 'pop-up hidden'],
+    ['salt', 'Salt', 'unknown cookies left alone', 'unknown cookie left alone'],
   ];
   const shown = $derived(counts[view]);
   const max = $derived(Math.max(...Object.values(shown)) || 1);
@@ -39,7 +40,8 @@
   </div>
   <h2 in:fly|global={{ x: 320, duration: 450 * T, delay: 60 * T }} out:fade|global={{ duration: 150 * T }}>Ingredients</h2>
   <div class="grid" data-help="Each package is one count. Point at a package, or move the focus to it, to see its number.">
-    {#each ITEMS as [key, name, what], i (key)}
+    {#each ITEMS as [key, name, many, one], i (key)}
+      {@const what = shown[key] === 1 ? one : many}
       <div class="cell" in:fly|global={{ x: 340, duration: 500 * T, delay: (180 + i * 90) * T }} out:fly|global={{ x: 340, duration: 300 * T }}>
         <button class="pkg" aria-label="{name}: {num(shown[key])} {what}" onmouseenter={() => (tip = key)} onmouseleave={() => (tip = undefined)} onfocus={() => (tip = key)} onblur={() => (tip = undefined)}>
           <Package kind={key} ratio={ratio(shown[key])} />
