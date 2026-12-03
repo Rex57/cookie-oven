@@ -1,6 +1,6 @@
 import * as esbuild from 'esbuild';
 import sveltePlugin from 'esbuild-svelte';
-import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import list from '../vendor/open-cookie-database.json' with { type: 'json' };
@@ -20,12 +20,15 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 copyFileSync(join(root, 'src', `manifest.${target}.json`), join(out, 'manifest.json'));
 copyFileSync(join(root, 'src/popup/popup.html'), join(out, 'popup.html'));
+copyFileSync(join(root, 'src/setup/setup.html'), join(out, 'setup.html'));
+cpSync(join(root, 'src/icons'), join(out, 'icons'), { recursive: true, filter: (f) => !f.endsWith('.svg') }); // D5: the committed PNGs
 await esbuild.build({
-  entryPoints: { background: join(root, 'src/background.ts'), content: join(root, 'src/content.ts'), popup: join(root, 'src/popup/popup.ts') },
+  entryPoints: { background: join(root, 'src/background.ts'), content: join(root, 'src/content.ts'), popup: join(root, 'src/popup/popup.ts'), setup: join(root, 'src/setup/setup.ts') },
   outdir: out,
   bundle: true,
   format: 'iife',
   target: 'chrome120',
+  loader: { '.woff2': 'file', '.woff': 'file' }, // D6: the bundled font files
   conditions: ['svelte', 'browser'],
   plugins: [
     sveltePlugin(),

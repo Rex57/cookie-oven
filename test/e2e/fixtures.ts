@@ -22,7 +22,9 @@ const pageHandler: RequestListener = async (req, res) => {
   }
 };
 
-export const test = base.extend<{ context: BrowserContext; worker: Worker; extensionId: string; server: string; facebook: string; openPopup: () => Promise<Page> }>({
+const isSetup = (p: Page) => p.url().endsWith('/setup.html');
+
+export const test = base.extend<{ context: BrowserContext; worker: Worker; extensionId: string; setupPage: Page; server: string; facebook: string; openPopup: () => Promise<Page> }>({
   context: async ({}, use) => {
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
@@ -38,10 +40,18 @@ export const test = base.extend<{ context: BrowserContext; worker: Worker; exten
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
     // An event before the worker's script has run is lost: wait for its listeners (the bundle takes a moment to start).
     await worker.evaluate(() => chrome.cookies.onChanged.hasListeners());
+    // The install opens the setup tab (run 4, D2): wait for it, so a test's own page opens after it and stays the active tab.
+    if (!context.pages().some(isSetup)) await context.waitForEvent('page', isSetup);
     await use(worker);
   },
   extensionId: async ({ worker }, use) => {
     await use(new URL(worker.url()).host);
+  },
+  // The setup tab the install opened.
+  setupPage: async ({ context, worker }, use) => {
+    const page = context.pages().find(isSetup)!;
+    await page.waitForLoadState();
+    await use(page);
   },
   // Opens the popup page in an inactive tab, so the active tab of the window stays the test page (Playwright cannot click the toolbar icon).
   openPopup: async ({ context, worker, extensionId }, use) => {
