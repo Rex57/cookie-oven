@@ -85,3 +85,33 @@ test('with Ordinary, the hide-only airtrfx pop-up gives Eggs 1 and Flour 1, no S
   await expect.poll(async () => (await totals(worker))?.eggs).toBe(1);
   expect(thisSite(await rows(await openPopup()), 'Sugar', 'Flour', 'Eggs')).toEqual(['0', '1', '1']);
 });
+
+test('a page on 127.0.0.1 that sets theme shows Salt 1 for this site', async ({ context, worker, server, openPopup }) => {
+  const page = await context.newPage();
+  await page.goto(`${server}/blank.html`);
+  await page.evaluate(() => (document.cookie = 'theme=dark; path=/'));
+  await expect.poll(async () => (await totals(worker))?.salt).toBe(1);
+  expect(thisSite(await rows(await openPopup()), 'Salt')).toEqual(['1']);
+});
+
+test('install case: theme set in the profile before the extension gives Salt 0 after the install sweep', async ({ server }) => {
+  const dir = mkdtempSync(join(tmpdir(), 'cookie-oven-profile-'));
+  const plain = await chromium.launchPersistentContext(dir, { channel: 'chromium' });
+  const before = await plain.newPage();
+  await before.goto(`${server}/blank.html`);
+  await before.evaluate(() => { document.cookie = 'theme=dark; path=/; max-age=3600'; document.cookie = '_fbp=1; path=/; max-age=3600'; }); // max-age: a session cookie would not outlive the close
+  await plain.close();
+
+  const t0 = Date.now();
+  const installed = await launch(dir);
+  await expect.poll(() => installed.worker.evaluate(() => chrome.cookies.getAll({ name: '_fbp' })), { timeout: 10_000, intervals: [25] }).toEqual([]); // the install sweep ran
+  const sweepMs = Date.now() - t0;
+  test.info().annotations.push({ type: 'install sweep ms', description: String(sweepMs) });
+  expect((await installed.worker.evaluate(() => chrome.cookies.getAll({ name: 'theme' }))).length).toBe(1);
+  await (await installed.context.newPage()).goto(`${server}/blank.html`);
+  await new Promise((r) => setTimeout(r, Math.max(2 * sweepMs, 1_000))); // a "no count" wait: 2 times the sweep this test measured (rubric C)
+  const rs = await rows(await installed.openPopup());
+  expect([...thisSite(rs, 'Salt'), rs.find(([n]) => n === 'Salt')![2]]).toEqual(['0', '0']);
+  expect(thisSite(rs, 'Chocochips')).toEqual(['1']);
+  await installed.context.close();
+});

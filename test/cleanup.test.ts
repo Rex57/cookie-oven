@@ -242,3 +242,43 @@ test('when the storage write of a record rejects, onCookieChanged does not rejec
   await createCleanup(many.deps).sweep();
   assert.deepEqual(removed(many.removals), ['_fbp@a.example/0', '_fbp@b.example/0']);
 });
+
+// Salt (run 3, T-4): an unknown cookie the change listener sees, once per site and name per browser session (D5).
+test('theme set on shop.example gives salt 1, and set again still 1', async () => {
+  const { deps } = fakes();
+  const cleanup = createCleanup(deps);
+  await cleanup.onCookieChanged(change({ name: 'theme', domain: 'shop.example' }));
+  await cleanup.onCookieChanged(change({ name: 'theme', domain: 'shop.example' }));
+  assert.deepEqual(await readCounts(deps.storage, 'shop.example'), { site: { ...zero, salt: 1 }, all: { ...zero, salt: 1 } });
+});
+
+for (const [kind, c, saved] of [
+  ['PHPSESSID (needed)', { name: 'PHPSESSID', domain: 'shop.example' }, {}],
+  ['OptanonConsent (consent-tool) with Ordinary', { name: 'OptanonConsent', domain: '.shop.example' }, {}],
+  ['theme on a paused site', { name: 'theme', domain: 'shop.example' }, { paused: ['shop.example'] }],
+  ["theme whose partition's top site is paused", { name: 'theme', domain: 'cdn.example', partitionKey: { topLevelSite: 'https://shop.example' } }, { paused: ['shop.example'] }],
+  ['theme in the private store "1"', { name: 'theme', domain: 'shop.example', storeId: '1' }, {}],
+] as const) {
+  test(`${kind} gives no salt`, async () => {
+    const { deps } = fakes(undefined, saved);
+    await createCleanup(deps).onCookieChanged(change(c as Partial<chrome.cookies.Cookie>));
+    assert.deepEqual((await readCounts(deps.storage, 'shop.example')).all, zero);
+  });
+}
+
+test("a partitioned theme gives salt to its partition's top site (as D3 for deletes)", async () => {
+  const { deps } = fakes();
+  await createCleanup(deps).onCookieChanged(change({ name: 'theme', domain: 'cdn.example', partitionKey: { topLevelSite: 'https://news.example' } }));
+  assert.deepEqual(await readCounts(deps.storage, 'news.example'), { site: { ...zero, salt: 1 }, all: { ...zero, salt: 1 } });
+});
+
+test('a sweep over a jar that holds theme gives no salt', async () => {
+  const { deps } = fakes(undefined, {}, { jar: { '0': jar('0', [{ name: 'theme', domain: 'shop.example' }, { name: '_fbp', domain: '.shop.example' }]) } });
+  await createCleanup(deps).sweep();
+  assert.deepEqual((await readCounts(deps.storage, 'shop.example')).all, { ...zero, chocochips: 1 });
+});
+
+test('when the storage write of a salt record rejects, onCookieChanged does not reject', async () => {
+  const { deps } = fakes(undefined, {}, { failWrites: true, failSessionWrites: true });
+  await createCleanup(deps).onCookieChanged(change({ name: 'theme', domain: 'shop.example' }));
+});

@@ -24,12 +24,15 @@ export function createCleanup({ cookies, storage }: Deps) {
     return deleted;
   }
 
-  // Deletes the cookie when its class is one of `classes`, unless its own site or its partition's top site is paused (D5).
+  // Its own site or its partition's top site is paused (D5).
+  const isPaused = (cookie: chrome.cookies.Cookie, paused: string[]) =>
+    [cookie.domain, cookie.partitionKey?.topLevelSite].filter((s) => s !== undefined).some((s) => paused.includes(siteOf(s)));
+
+  // Deletes the cookie when its class is one of `classes`, unless it is paused.
   async function deleteIf(cookie: chrome.cookies.Cookie, classes: Set<string>, paused: string[]) {
     const kind = classify(cookie.name, cookie.domain);
     if (!classes.has(kind)) return;
-    const sites = [cookie.domain, cookie.partitionKey?.topLevelSite].filter((s) => s !== undefined).map(siteOf);
-    if (sites.some((s) => paused.includes(s)) || !(await remove(cookie))) return;
+    if (isPaused(cookie, paused) || !(await remove(cookie))) return;
     // D3: a confirmed tracker delete counts for the cookie's site, or its partition's top site; a failed record stops nothing.
     // A store other than the regular one ("0") is a private window's.
     if (kind === 'marketing' || kind === 'analytics') {
@@ -61,6 +64,11 @@ export function createCleanup({ cookies, storage }: Deps) {
     async onCookieChanged({ removed, cookie }: chrome.cookies.CookieChangeInfo) {
       if (removed) return; // every cause, our own deletes and overwrites included
       const { preset, paused } = await readSettings(storage);
+      // D5: Salt for an unknown cookie a site sets while the user browses; the sweeps add none.
+      if (classify(cookie.name, cookie.domain) === 'unknown' && !isPaused(cookie, paused)) {
+        const site = siteOf(cookie.partitionKey?.topLevelSite ?? cookie.domain);
+        await record(storage, { type: 'unknown', name: cookie.name, site, private: cookie.storeId !== '0' }).catch(() => {});
+      }
       await deleteIf(cookie, policyFor(preset).refused, paused);
     },
     sweep,

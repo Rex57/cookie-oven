@@ -1,12 +1,14 @@
 // The Ingredients counts (design, ledger row; decision "Ingredients"): per-site counts and the once-per-session keys
 // only in storage.session, totals in storage.local; nothing from private windows (decision "Private windows").
 export type Counts = { flour: number; sugar: number; chocochips: number; butter: number; eggs: number; salt: number };
-// page: a new page load in a tab; closed: the tab closed; popup: its pop-up answered or hidden; deleted: a confirmed tracker delete.
+// page: a new page load in a tab; closed: the tab closed; popup: its pop-up answered or hidden; deleted: a confirmed tracker delete;
+// unknown: an unknown cookie left alone.
 export type LedgerEvent = { private: boolean } & (
   | { type: 'page'; tabId: number; site: string }
   | { type: 'closed'; tabId: number }
   | { type: 'popup'; tabId: number; hidden: boolean }
   | { type: 'deleted'; name: string; site: string; kind: 'marketing' | 'analytics' }
+  | { type: 'unknown'; name: string; site: string }
 );
 type Storage = Pick<typeof chrome.storage, 'local' | 'session'>;
 type Page = { site: string; popup: boolean; flour: boolean }; // each tab's current page and what it has counted
@@ -44,6 +46,11 @@ async function recordNow(storage: Storage, event: LedgerEvent) {
     Object.values(pages).filter((p) => p.site === event.site).forEach(work);
     const key = `${event.site}|${event.name}`; // a site has no "|"
     if (!seen[key]) add(event.site, event.kind === 'marketing' ? 'chocochips' : 'butter'); // a returned tracker counts once per site per browser session
+    seen[key] = true;
+  }
+  if (event.type === 'unknown') {
+    const key = `${event.site}|${event.name}`; // a name is a tracker or unknown, never both, so the keys do not meet
+    if (!seen[key]) add(event.site, 'salt');
     seen[key] = true;
   }
   await storage.session.set({ siteCounts, seen, pages });
