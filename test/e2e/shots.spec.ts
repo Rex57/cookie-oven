@@ -19,3 +19,25 @@ test('popup states', async ({ context, server, openPopup }) => {
   await popup.waitForTimeout(300);
   await shot('popup-help');
 });
+
+test('order states', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await popup.setViewportSize({ width: 380, height: 560 });
+  const shot = (name: string) => popup.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+  await popup.getByRole('button', { name: 'Make an order' }).click();
+  await popup.waitForTimeout(700);
+  await shot('order-phone');
+  await popup.getByRole('button', { name: 'Previous card' }).click();
+  await popup.waitForTimeout(400);
+  await shot('order-phone-extra');
+  await popup.getByRole('button', { name: 'Place order: Extra Chocochip' }).click();
+  await popup.waitForTimeout(500);
+  await shot('order-oven');
+  await popup.waitForTimeout(1_000);
+  await shot('order-oven-open');
+  await popup.waitForTimeout(1_000);
+  await shot('order-tray');
+  await popup.waitForTimeout(2_000);
+  await shot('order-served');
+});

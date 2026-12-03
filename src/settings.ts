@@ -22,6 +22,7 @@ export async function finishSetup(storage: Pick<typeof chrome.storage, 'local'>,
   await storage.local.set({ preset, setupDone: true });
 }
 
-export async function setPreset(storage: Pick<typeof chrome.storage, 'local'>, preset: Preset) {
-  await storage.local.set({ preset });
+// An order (run 4): the new preset and a new bake seed in one write; the background's stricter-preset check sees the preset change.
+export async function placeOrder(storage: Pick<typeof chrome.storage, 'local'>, preset: Preset, seed: number) {
+  await storage.local.set({ preset, bake: { seed } });
 }

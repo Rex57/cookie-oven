@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { finishSetup, readSettings, setPaused, setPreset } from '../src/settings.ts';
+import { finishSetup, placeOrder, readSettings, setPaused } from '../src/settings.ts';
 import { fakes } from './fakes.ts';
 
 test('empty storage: Ordinary and no paused site (D4)', async () => {
@@ -29,21 +29,24 @@ test('Start baking saves the preset and setupDone true in one storage.local.set 
   assert.equal(s.setupDone, true);
 });
 
+test('an order saves the preset and the new bake seed in one storage.local.set call', async () => {
+  const { deps, calls } = fakes(undefined, { bake: { seed: 1 } });
+  await placeOrder(deps.storage, { kind: 'plain', analytics: true, marketing: false }, 98765);
+  assert.deepEqual(calls.filter((c) => c === 'set'), ['set']);
+  const s = await readSettings(deps.storage);
+  assert.deepEqual([s.preset.kind, s.seed], ['plain', 98765]);
+});
+
+test('a failed order rejects and keeps the preset and the seed from before', async () => {
+  const { deps } = fakes(undefined, { preset: { kind: 'extra', analytics: true, marketing: false }, bake: { seed: 1 } }, { failWrites: true });
+  await assert.rejects(placeOrder(deps.storage, { kind: 'plain', analytics: true, marketing: false }, 2), /QUOTA_BYTES/);
+  const s = await readSettings(deps.storage);
+  assert.deepEqual([s.preset.kind, s.seed], ['extra', 1]);
+});
+
 test('Custom with no switches saved starts with analytics on and marketing off (D5)', async () => {
   const { deps } = fakes(undefined, { preset: { kind: 'custom' } });
   assert.deepEqual((await readSettings(deps.storage)).preset, { kind: 'custom', analytics: true, marketing: false });
-});
-
-test('a preset that was set is read back', async () => {
-  const { deps } = fakes();
-  await setPreset(deps.storage, { kind: 'plain', analytics: false, marketing: true });
-  assert.deepEqual((await readSettings(deps.storage)).preset, { kind: 'plain', analytics: false, marketing: true });
-});
-
-test('a failed write rejects with its error and keeps the preset from before', async () => {
-  const { deps } = fakes(undefined, { preset: { kind: 'extra', analytics: true, marketing: false } }, { failWrites: true });
-  await assert.rejects(setPreset(deps.storage, { kind: 'plain', analytics: true, marketing: false }), /QUOTA_BYTES/);
-  assert.equal((await readSettings(deps.storage)).preset.kind, 'extra');
 });
 
 test('pausing a site twice keeps one entry', async () => {

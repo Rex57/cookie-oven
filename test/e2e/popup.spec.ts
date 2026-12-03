@@ -1,29 +1,116 @@
 import { test, expect } from './fixtures.ts';
 
 const stored = (worker: import('@playwright/test').Worker): Promise<Record<string, any>> =>
-  worker.evaluate(() => chrome.storage.local.get(['preset', 'paused']));
+  worker.evaluate(() => chrome.storage.local.get(['preset', 'paused', 'bake']));
 
-test('choosing Plain saves Plain, and a new popup shows Plain chosen', async ({ context, worker, server, openPopup }) => {
-  await (await context.newPage()).goto(`${server}/complianz.html`);
+test('Make an order, a drag to Plain and the order save Plain, write a new bake seed and show a cookie with 0 chips', async ({ context, worker, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
   const popup = await openPopup();
-  await expect(popup.getByRole('heading', { name: 'Cookie Oven' })).toBeVisible();
-  await popup.getByRole('radio', { name: /^Plain/ }).check();
+  await expect(popup.getByRole('img', { name: 'Ordinary cookie with 5 chips' })).toBeVisible();
+  await popup.getByRole('button', { name: 'Make an order' }).click();
+  const phone = popup.getByRole('dialog', { name: 'Order a cookie' });
+  const card = phone.getByRole('group', { name: /^Ordinary/ });
+  // the phone flies in: wait until the card stands still before the drag
+  let box = (await card.boundingBox())!;
+  await expect.poll(async () => { const was = box; box = (await card.boundingBox())!; return box.y === was.y; }, { intervals: [100] }).toBe(true);
+  await popup.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await popup.mouse.down();
+  await popup.mouse.move(box.x + box.width / 2 - 100, box.y + box.height / 2, { steps: 5 });
+  await popup.mouse.up();
+  await expect(phone.getByRole('group', { name: /^Plain/ })).toBeVisible();
+  await phone.getByRole('button', { name: 'Place order: Plain' }).click();
   await expect.poll(async () => (await stored(worker)).preset?.kind).toBe('plain');
-  await popup.close();
+  const { bake } = await stored(worker);
+  expect(bake.seed).toBeGreaterThan(0);
+  await expect(popup.getByRole('img', { name: 'Plain cookie with 0 chips' })).toBeVisible({ timeout: 10_000 });
+  await expect(phone).toHaveCount(0);
+  // the cookie keeps its look: a new popup draws the same seed
   const again = await openPopup();
-  await expect(again.getByRole('radio', { name: /^Plain/ })).toBeChecked();
-  await expect(again.getByRole('radio', { name: /^Ordinary/ })).not.toBeChecked();
+  await expect(again.getByRole('img', { name: 'Plain cookie with 0 chips' })).toBeVisible();
+  expect((await stored(worker)).bake).toEqual(bake);
 });
 
-test('choosing Custom shows Analytics on and Marketing off; Marketing on saves both on', async ({ context, worker, server, openPopup }) => {
-  await (await context.newPage()).goto(`${server}/complianz.html`);
+test('keyboard only: Make an order, the arrow keys to Plain, Enter on Place order', async ({ context, worker, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
   const popup = await openPopup();
-  await expect(popup.getByRole('switch', { name: 'Analytics' })).toHaveCount(0);
-  await popup.getByRole('radio', { name: /^Custom/ }).check();
-  await expect(popup.getByRole('switch', { name: 'Analytics' })).toBeChecked();
-  await expect(popup.getByRole('switch', { name: 'Marketing' })).not.toBeChecked();
-  await popup.getByRole('switch', { name: 'Marketing' }).check();
-  await expect.poll(async () => (await stored(worker)).preset).toEqual({ kind: 'custom', analytics: true, marketing: true });
+  await popup.getByRole('button', { name: 'Make an order' }).focus();
+  await popup.keyboard.press('Enter');
+  const phone = popup.getByRole('dialog', { name: 'Order a cookie' });
+  await expect(phone.getByRole('group', { name: /^Ordinary/ })).toBeFocused();
+  await popup.keyboard.press('ArrowRight');
+  await expect(phone.getByRole('group', { name: /^Plain/ })).toBeFocused();
+  for (const name of ['Previous card', 'Next card', 'Place order: Plain']) {
+    await popup.keyboard.press('Tab');
+    await expect(phone.getByRole('button', { name })).toBeFocused();
+  }
+  await popup.keyboard.press('Enter');
+  await expect.poll(async () => (await stored(worker)).preset?.kind).toBe('plain');
+  expect((await stored(worker)).bake?.seed).toBeGreaterThan(0);
+  await expect(popup.getByRole('img', { name: 'Plain cookie with 0 chips' })).toBeVisible({ timeout: 10_000 });
+});
+
+test('Esc closes the phone with no order, and the focus goes back to Make an order', async ({ context, worker, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await popup.getByRole('button', { name: 'Make an order' }).click();
+  await popup.keyboard.press('ArrowRight');
+  await popup.keyboard.press('Escape');
+  await expect(popup.getByRole('dialog', { name: 'Order a cookie' })).toHaveCount(0);
+  await expect(popup.getByRole('button', { name: 'Make an order' })).toBeFocused();
+  expect(await stored(worker)).toEqual({});
+});
+
+test('Custom with Analytics chips on and Marketing chips off saves analytics true and marketing false; Site settings is shown locked', async ({ context, worker, server, openPopup }) => {
+  await worker.evaluate(() => chrome.storage.local.set({ preset: { kind: 'extra', analytics: false, marketing: true } }));
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await popup.getByRole('button', { name: 'Make an order' }).click();
+  const phone = popup.getByRole('dialog', { name: 'Order a cookie' });
+  await phone.getByRole('button', { name: 'Previous card' }).click(); // Extra Chocochip wraps round to Custom
+  await expect(phone.getByRole('group', { name: /^Custom/ })).toBeVisible();
+  await expect(phone.getByRole('switch', { name: /^Site settings/ })).toBeChecked();
+  await expect(phone.getByRole('switch', { name: /^Site settings/ })).toBeDisabled();
+  await phone.getByRole('switch', { name: /^Analytics chips/ }).check();
+  await phone.getByRole('switch', { name: /^Marketing chips/ }).uncheck();
+  await phone.getByRole('button', { name: 'Place order: Custom' }).click();
+  await expect.poll(async () => (await stored(worker)).preset).toEqual({ kind: 'custom', analytics: true, marketing: false });
+  await expect(popup.getByRole('img', { name: 'Custom cookie with 5 chips' })).toBeVisible({ timeout: 10_000 });
+});
+
+test('reduced motion: an order ends with the new cookie and no animation runs', async ({ context, worker, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await popup.emulateMedia({ reducedMotion: 'reduce' });
+  await popup.reload();
+  const none = () => popup.evaluate(() => document.getAnimations().length);
+  await popup.getByRole('button', { name: 'Make an order' }).click();
+  const phone = popup.getByRole('dialog', { name: 'Order a cookie' });
+  await expect(phone).toBeVisible();
+  expect(await none()).toBe(0);
+  await phone.getByRole('button', { name: 'Next card' }).click();
+  await phone.getByRole('button', { name: 'Place order: Plain' }).click();
+  await expect(popup.getByRole('img', { name: 'Plain cookie with 0 chips' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: 'Make an order' })).toBeEnabled();
+  expect(await none()).toBe(0);
+  expect((await stored(worker)).preset.kind).toBe('plain');
+});
+
+test('failure path: when the storage write fails, the popup says the order was not saved and keeps the old cookie', async ({ context, worker, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await expect(popup.getByRole('img', { name: 'Ordinary cookie with 5 chips' })).toBeVisible();
+  await popup.evaluate(() => (chrome.storage.local.set = () => Promise.reject(new Error('QUOTA_BYTES quota exceeded'))));
+  await popup.getByRole('button', { name: 'Make an order' }).click();
+  const phone = popup.getByRole('dialog', { name: 'Order a cookie' });
+  await phone.getByRole('button', { name: 'Next card' }).click();
+  await phone.getByRole('button', { name: 'Place order: Plain' }).click();
+  await expect(popup.getByRole('alert')).toHaveText('Your order was not saved: QUOTA_BYTES quota exceeded');
+  // read once, with no retry: no oven starts and Make an order is ready again
+  expect(await popup.getByRole('img', { name: /^The oven/ }).count()).toBe(0);
+  expect(await popup.getByRole('button', { name: 'Make an order' }).isEnabled()).toBe(true);
+  await expect(popup.getByRole('img', { name: 'Ordinary cookie with 5 chips' })).toBeVisible();
+  await expect(popup.getByRole('heading', { name: 'Ordinary' })).toBeVisible();
+  expect(await stored(worker)).toEqual({});
 });
 
 test('the popup shows 127.0.0.1 and the cookie; Pause on this site saves the pause, shows two pieces, and the reloaded Complianz copy gets no click', async ({ context, worker, server, openPopup }) => {
@@ -35,14 +122,14 @@ test('the popup shows 127.0.0.1 and the cookie; Pause on this site saves the pau
   expect(clickMs).toBeLessThan(2_500); // half the 5 s no-click window below (flake rule: a bound at least 2 times the slowest seen)
   const popup = await openPopup();
   await expect(popup.getByText('127.0.0.1', { exact: true })).toBeVisible();
-  await expect(popup.getByRole('img', { name: 'Ordinary cookie' })).toBeVisible();
+  await expect(popup.getByRole('img', { name: 'Ordinary cookie with 5 chips' })).toBeVisible();
   await expect(popup.locator('.half')).toHaveCount(0);
   const pause = popup.getByRole('button', { name: 'Pause on this site' });
   await expect(pause).toHaveAttribute('aria-pressed', 'false');
   await pause.click();
   await expect(pause).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(async () => (await stored(worker)).paused).toEqual(['127.0.0.1']);
-  await expect(popup.getByRole('img', { name: 'Ordinary cookie, broken in two: Cookie Oven is paused on this site' })).toBeVisible();
+  await expect(popup.getByRole('img', { name: 'Ordinary cookie with 5 chips, broken in two: Cookie Oven is paused on this site' })).toBeVisible();
   await expect(popup.locator('.half')).toHaveCount(2);
   await expect(popup.getByText('Paused on this site', { exact: true })).toBeVisible();
   await page.reload();
@@ -71,7 +158,7 @@ test('keyboard: a reopened popup of a paused site shows the pieces apart; Enter 
   await again.keyboard.press('Space');
   await expect.poll(async () => (await stored(worker)).paused).toEqual([]);
   await expect(again.locator('.half')).toHaveCount(0);
-  await expect(again.getByRole('img', { name: 'Ordinary cookie' })).toBeVisible();
+  await expect(again.getByRole('img', { name: 'Ordinary cookie with 5 chips' })).toBeVisible();
   await expect(again.getByRole('button', { name: 'Pause on this site' })).toHaveAttribute('aria-pressed', 'false');
 });
 
@@ -115,7 +202,7 @@ test('reduced motion: the cookie does not turn, and after pause and resume no an
   await popup.emulateMedia({ reducedMotion: 'reduce' });
   await popup.reload();
   const none = () => popup.evaluate(() => document.getAnimations().length);
-  await expect(popup.getByRole('img', { name: 'Ordinary cookie' })).toBeVisible();
+  await expect(popup.getByRole('img', { name: 'Ordinary cookie with 5 chips' })).toBeVisible();
   expect(await none()).toBe(0);
   await popup.getByRole('button', { name: 'Pause on this site' }).click();
   await expect(popup.locator('.half')).toHaveCount(2);
@@ -129,7 +216,7 @@ test('reduced motion: the cookie does not turn, and after pause and resume no an
 test('without reduced motion the cookie turns', async ({ context, server, openPopup }) => {
   await (await context.newPage()).goto(`${server}/blank.html`);
   const popup = await openPopup();
-  await expect(popup.getByRole('img', { name: 'Ordinary cookie' })).toBeVisible();
+  await expect(popup.getByRole('img', { name: 'Ordinary cookie with 5 chips' })).toBeVisible();
   const names = await popup.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName));
   expect(names.filter((n) => n.endsWith('-spin'))).toHaveLength(1); // svelte scopes the keyframes name
 });
