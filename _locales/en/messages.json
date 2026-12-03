@@ -6,7 +6,7 @@
     "message": "Cookie Oven"
   },
   "extDescription": {
-    "message": "Answers cookie consent pop-ups for you, from one preset."
+    "message": "Answers cookie pop-ups for you from one preset, and removes the ad and analytics trackers you refuse. Nothing leaves your device."
   },
   "presetExtra": {
     "message": "Extra Chocochip"

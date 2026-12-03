@@ -22,6 +22,7 @@ test('the title is the manifest name and at most 75 characters; the summary is a
   const summary = section('Summary');
   assert.ok(summary.length > 0 && summary.length <= 132, `summary ${summary.length} characters`);
   assert.doesNotMatch(summary, /\n/);
+  assert.equal(summary, messages.extDescription.message); // F1: the store summary is the manifest description
 });
 
 test('each permission and host permission in the manifest has a reason in the listing', () => {
