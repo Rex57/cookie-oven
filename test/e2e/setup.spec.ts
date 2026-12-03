@@ -66,6 +66,9 @@ test('the setup page makes no request outside the extension, uses the bundled fo
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('switch', { name: /^Analytics chips/ })).toBeVisible();
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  // fix F8: a Toppings switch has a CSS transition; with reduced motion none runs, right after the click
+  expect(await page.getByRole('switch', { name: /^Marketing chips/ }).evaluate((s) => (s.click(), document.getAnimations().length))).toBe(0);
   expect(requests.length).toBeGreaterThan(0);
   expect(requests.filter((u) => !u.startsWith('chrome-extension://'))).toEqual([]);
 });
+
