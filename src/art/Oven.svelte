@@ -51,5 +51,5 @@
   .tray.out { transform: translateY(95px); opacity: 1; z-index: 3; }
   .on { margin-bottom: -12px; }
   .door { position: absolute; left: 22px; top: 62px; transform-origin: bottom center; transition: transform 0.7s ease-in-out; z-index: 2; overflow: visible; }
-  .door.open { transform: rotateX(-82deg); }
+  .door.open { transform: rotateX(-125deg); } /* A2: the door turns down past flat on its hinge, so it shows below the front */
 </style>
