@@ -27,6 +27,7 @@
   let stage = $state<'idle' | 'phone' | 'oven' | 'open' | 'tray' | 'serve'>('idle');
   let choice = $state<Preset>(); // the card on the phone
   let pending = $state<{ preset: Preset; seed: number }>();
+  let busy = $state(false); // an order is being saved: a second click places no second order
   let phoneEl = $state<HTMLElement>();
   let orderBtn = $state<HTMLButtonElement>();
   let ingredientsBtn = $state<HTMLButtonElement>();
@@ -64,6 +65,7 @@
   function openPhone() {
     error = '';
     choice = { ...preset! };
+    busy = false;
     stage = 'phone';
   }
   async function closePhone() {
@@ -75,6 +77,8 @@
 
   // The order is saved first; then the oven opens, the tray comes out, and the new cookie arrives (prototype placeOrder).
   async function order() {
+    if (busy) return;
+    busy = true;
     const next = { preset: { ...choice! }, seed: 1 + Math.floor(Math.random() * 2 ** 30) };
     try {
       await placeOrder(chrome.storage, next.preset, next.seed);
@@ -153,7 +157,7 @@
           <Phone label="Order a cookie">
             <div class="appbar"><b class="display">Order</b><button class="x" aria-label="Close" onclick={closePhone}>✕</button></div>
             <div class="body"><Cards bind:preset={choice} /></div>
-            <button class="orderbtn display" onclick={order}>Place order: {choiceName}</button>
+            <button class="orderbtn display" disabled={busy} onclick={order}>Place order: {choiceName}</button>
           </Phone>
         </div>
       {/if}

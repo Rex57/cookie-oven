@@ -313,3 +313,84 @@ test('the tray and the new cookie stay above the preset name during the bake (fi
   );
   expect(trayBottom).toBeLessThanOrEqual(nameTop);
 });
+
+test('a double click on Place order places one order (fix F10)', async ({ context, worker, server, openPopup }) => {
+  await worker.evaluate(() => {
+    (self as any).bakeWrites = 0;
+    chrome.storage.onChanged.addListener((c) => c.bake && (self as any).bakeWrites++);
+  });
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await popup.getByRole('button', { name: 'Make an order' }).click();
+  const phone = popup.getByRole('dialog', { name: 'Order a cookie' });
+  await settled(phone);
+  await phone.getByRole('button', { name: 'Next card' }).click();
+  await phone.getByRole('button', { name: 'Place order: Plain' }).dblclick();
+  // the new cookie comes 2.7 s after the order is saved; a second order would be saved before it
+  await expect(popup.getByRole('img', { name: 'Plain cookie with 0 chips' })).toBeVisible({ timeout: 10_000 });
+  expect(await worker.evaluate(() => (self as any).bakeWrites)).toBe(1);
+});
+
+test('focus stays inside the order phone and the Help dialog; Tab from the last control wraps (fix F11)', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  const inside = (dialog: string) => popup.evaluate((name) => !!document.activeElement?.closest(`[aria-label="${name}"]`), dialog);
+  await popup.getByRole('button', { name: 'Make an order' }).click();
+  const phone = popup.getByRole('dialog', { name: 'Order a cookie' });
+  await settled(phone);
+  await phone.getByRole('button', { name: 'Place order: Ordinary' }).focus();
+  await popup.keyboard.press('Tab');
+  expect(await inside('Order a cookie')).toBe(true);
+  await phone.getByRole('button', { name: 'Close' }).focus();
+  await popup.keyboard.press('Shift+Tab');
+  expect(await inside('Order a cookie')).toBe(true);
+  await expect(popup.getByRole('button', { name: 'Help: what each control does' })).toHaveJSProperty('inert', false);
+  expect(await popup.locator('header').evaluate((h) => h.inert)).toBe(true);
+  await popup.keyboard.press('Escape');
+
+  await popup.getByRole('button', { name: 'Help: what each control does' }).click();
+  await expect(popup.getByRole('button', { name: 'Got it' })).toBeFocused();
+  await popup.keyboard.press('Tab');
+  expect(await inside('What each control does')).toBe(true);
+  await popup.keyboard.press('Shift+Tab');
+  expect(await inside('What each control does')).toBe(true);
+});
+
+test('Finish setup focuses the open setup tab and opens no second one (fix F15)', async ({ context, worker, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  const setupTabs = () => worker.evaluate(async () => (await chrome.tabs.query({})).filter((t) => t.url?.endsWith('/setup.html')).map((t) => t.active));
+  expect(await setupTabs()).toEqual([false]);
+  await popup.getByRole('button', { name: 'Finish setup' }).click();
+  await expect.poll(setupTabs).toEqual([true]);
+  await popup.getByRole('button', { name: 'Finish setup' }).click();
+  await popup.waitForTimeout(500);
+  expect(await setupTabs()).toEqual([true]);
+  expect(context.pages().filter((p) => p.url().endsWith('/setup.html'))).toHaveLength(1);
+});
+
+// The boxes of the Help notes and of the controls they mark: no note may cover a marked control.
+const helpOverlaps = (popup: import('@playwright/test').Page) =>
+  popup.evaluate(() => {
+    const box = (e: Element) => e.getBoundingClientRect();
+    const hit = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const marks = [...document.querySelectorAll('[data-help]')].filter((e) => e.getClientRects().length);
+    const notes = [...document.querySelectorAll('[role="dialog"] li')];
+    return notes.flatMap((n) => marks.filter((m) => hit(box(n), box(m))).map((m) => `${n.textContent!.trim().slice(0, 20)} covers ${m.getAttribute('data-help')!.slice(0, 20)}`));
+  });
+
+test('Help notes do not cover the controls they explain, on the home page with Finish setup and on Ingredients (fix F6)', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await expect(popup.getByRole('button', { name: 'Finish setup' })).toBeVisible();
+  await popup.waitForTimeout(1_000); // the cookie's and the buttons' entry ends
+  await popup.getByRole('button', { name: 'Help: what each control does' }).click();
+  await expect(popup.getByRole('dialog', { name: 'What each control does' }).getByRole('listitem')).toHaveCount(6);
+  expect(await helpOverlaps(popup)).toEqual([]);
+  await popup.keyboard.press('Escape');
+  await popup.getByRole('button', { name: 'Ingredients' }).click();
+  await popup.waitForTimeout(1_500); // the packages' entry ends
+  await popup.getByRole('button', { name: 'Help: what each control does' }).click();
+  await expect(popup.getByRole('dialog', { name: 'What each control does' }).getByRole('listitem')).toHaveCount(3);
+  expect(await helpOverlaps(popup)).toEqual([]);
+});
