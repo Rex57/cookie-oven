@@ -1,4 +1,5 @@
 import { classify } from './classifier.ts';
+import { record } from './ledger.ts';
 import { policyFor } from './presets.ts';
 import { readSettings } from './settings.ts';
 import { siteOf } from './site.ts';
@@ -20,13 +21,19 @@ export function createCleanup({ cookies, storage }: Deps) {
       deleted = (await cookies.remove(details)) !== null && !(await cookies.get(details));
     } catch {}
     if (globalThis.__DEV__) console.log(`Cookie Oven: ${deleted ? 'deleted' : 'failed to delete'} ${cookie.name} on ${cookie.domain}`);
+    return deleted;
   }
 
   // Deletes the cookie when its class is one of `classes`, unless its own site or its partition's top site is paused (D5).
   async function deleteIf(cookie: chrome.cookies.Cookie, classes: Set<string>, paused: string[]) {
-    if (!classes.has(classify(cookie.name, cookie.domain))) return;
+    const kind = classify(cookie.name, cookie.domain);
+    if (!classes.has(kind)) return;
     const sites = [cookie.domain, cookie.partitionKey?.topLevelSite].filter((s) => s !== undefined).map(siteOf);
-    if (!sites.some((s) => paused.includes(s))) await remove(cookie);
+    if (sites.some((s) => paused.includes(s)) || !(await remove(cookie))) return;
+    // D3: a confirmed tracker delete counts for the cookie's site, or its partition's top site; a failed record stops nothing.
+    if (kind === 'marketing' || kind === 'analytics') {
+      await record(storage, { type: 'deleted', name: cookie.name, site: siteOf(cookie.partitionKey?.topLevelSite ?? cookie.domain), kind }).catch(() => {});
+    }
   }
 
   // Every cookie of every store, partitioned ones included; the storage.session flag stays set until the job ends,
