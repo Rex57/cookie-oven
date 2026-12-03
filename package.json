@@ -1,6 +1,6 @@
 {
   "name": "cookie-oven",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Cookie Oven: a browser extension that answers cookie consent pop-ups from one preset.",
   "license": "MIT",

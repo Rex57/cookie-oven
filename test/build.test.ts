@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import pkg from '../package.json' with { type: 'json' };
 
 const root = join(import.meta.dirname, '..');
 const build = (...args: string[]) => spawnSync(process.execPath, ['scripts/build.ts', ...args], { cwd: root, encoding: 'utf8' });
@@ -123,4 +124,54 @@ test('the 16 and 32 px icons are the simple oven: a bold dark outline and one wi
   } finally {
     await browser.close();
   }
+});
+
+// T-2: the release package (D7, D10, D11).
+const zipFile = join(root, 'dist/cookie-oven-chromium-1.0.0.zip');
+const unzip = (...args: string[]) => spawnSync('unzip', args, { encoding: 'utf8' }).stdout;
+
+test('the release build writes dist/cookie-oven-chromium-1.0.0.zip: the manifest at its root with version 1.0.0 as in package.json, the notices, LICENSE and _locales, and no source map', () => {
+  const run = build('--target', 'chromium');
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(pkg.version, '1.0.0');
+  const names = unzip('-Z1', zipFile).trim().split('\n');
+  for (const f of ['manifest.json', 'NOTICE.txt', 'LICENSE', '_locales/en/messages.json', 'background.js', 'popup.html']) assert.ok(names.includes(f), `${f} not in the zip: ${names}`);
+  assert.deepEqual(names.filter((f) => f.endsWith('.map')), []);
+  assert.equal(JSON.parse(unzip('-p', zipFile, 'manifest.json')).version, '1.0.0');
+});
+
+test('the notices file holds the license text of each npm package with code in the bundle (esbuild metafile), the font and the vendored list', () => {
+  const run = build('--target', 'chromium');
+  assert.equal(run.status, 0, run.stderr);
+  const notices = readFileSync(join(root, 'dist/chromium/NOTICE.txt'), 'utf8');
+  const meta = JSON.parse(readFileSync(join(root, 'dist/chromium.meta.json'), 'utf8'));
+  // each package folder under node_modules that an input of the bundle comes from
+  const dirs = [...new Set(Object.keys(meta.inputs).map((f: string) => f.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//)?.[1]).filter((d): d is string => !!d))];
+  const names = dirs.map((d) => d.split('node_modules/').at(-1)!);
+  for (const p of ['@duckduckgo/autoconsent', 'tldts', 'svelte', '@fontsource/bodoni-moda']) assert.ok(names.includes(p), `${p} is not in the metafile: ${names}`);
+  const text = (d: string) => readFileSync(join(root, d, readdirSync(join(root, d)).find((f) => /^licen[cs]e/i.test(f))!), 'utf8').trim();
+  assert.deepEqual(names.filter((p, i) => !notices.includes(text(dirs[i]))), []);
+  assert.match(notices, /SIL Open Font License, Version 1\.1/);
+  assert.ok(notices.includes(readFileSync(join(root, 'vendor/open-cookie-database.LICENSE'), 'utf8').trim()), 'the Open Cookie Database license');
+  assert.match(notices, /Open Cookie Database[\s\S]*commit [0-9a-f]{40}/);
+  assert.ok(notices.includes(readFileSync(join(root, 'LICENSE'), 'utf8').trim()), 'Cookie Oven LICENSE');
+});
+
+test('the release background.js holds none of the log lines that a --dev build holds', () => {
+  const dev = build('--target', 'chromium', '--dev');
+  assert.equal(dev.status, 0, dev.stderr);
+  const lines = [...ownCode(readFileSync(join(root, 'dist/chromium/background.js'), 'utf8')).matchAll(/console\.log\([^\n]*/g)].map((m) => m[0]);
+  assert.ok(lines.length >= 5, `only ${lines.length} dev log lines found`);
+  const run = build('--target', 'chromium');
+  assert.equal(run.status, 0, run.stderr);
+  const release = readFileSync(join(root, 'dist/chromium/background.js'), 'utf8');
+  assert.deepEqual(lines.filter((l) => release.includes(l)), []);
+  assert.doesNotMatch(release, /Cookie Oven: /);
+});
+
+test('with no zip command on PATH the build exits non-zero and its message names zip', () => {
+  const run = spawnSync(process.execPath, ['scripts/build.ts', '--target', 'chromium'], { cwd: root, encoding: 'utf8', env: { PATH: '/nonexistent' } });
+  assert.notEqual(run.status, 0);
+  assert.match(run.stderr, /zip command/);
+  assert.equal(existsSync(zipFile), false);
 });
