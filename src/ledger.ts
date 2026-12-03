@@ -1,25 +1,51 @@
 // The Ingredients counts (design, ledger row; decision "Ingredients"): per-site counts and the once-per-session keys
 // only in storage.session, totals in storage.local; nothing from private windows (decision "Private windows").
 export type Counts = { flour: number; sugar: number; chocochips: number; butter: number; eggs: number; salt: number };
-export type LedgerEvent = { type: 'deleted'; name: string; site: string; kind: 'marketing' | 'analytics'; private: boolean };
+// page: a new page load in a tab; popup: its pop-up answered or hidden; deleted: a confirmed tracker delete.
+export type LedgerEvent = { private: boolean } & (
+  | { type: 'page'; tabId: number; site: string }
+  | { type: 'popup'; tabId: number; hidden: boolean }
+  | { type: 'deleted'; name: string; site: string; kind: 'marketing' | 'analytics' }
+);
 type Storage = Pick<typeof chrome.storage, 'local' | 'session'>;
-type Stored = { siteCounts?: Record<string, Counts>; totals?: Counts; seen?: Record<string, true> };
+type Page = { site: string; popup: boolean; flour: boolean }; // each tab's current page and what it has counted
+type Stored = { siteCounts?: Record<string, Counts>; totals?: Counts; seen?: Record<string, true>; pages?: Record<number, Page> };
 
 const zero = (): Counts => ({ flour: 0, sugar: 0, chocochips: 0, butter: 0, eggs: 0, salt: 0 });
 
 async function recordNow(storage: Storage, event: LedgerEvent) {
   if (event.private) return;
-  const ingredient = event.kind === 'marketing' ? 'chocochips' : 'butter';
-  const { siteCounts = {}, seen = {} }: Stored = await storage.session.get(['siteCounts', 'seen']);
-  const key = `${event.site}/${event.name}`; // a site has no "/"
-  if (seen[key]) return; // a returned tracker counts once per site per browser session
+  const { siteCounts = {}, seen = {}, pages = {} }: Stored = await storage.session.get(['siteCounts', 'seen', 'pages']);
   const { totals }: Stored = await storage.local.get(['totals']);
-  const site: Counts = { ...zero(), ...siteCounts[event.site] };
   const all: Counts = { ...zero(), ...totals };
-  site[ingredient]++;
-  all[ingredient]++;
-  await storage.session.set({ siteCounts: { ...siteCounts, [event.site]: site }, seen: { ...seen, [key]: true } });
-  await storage.local.set({ totals: all });
+  let counted = false;
+  const add = (site: string, ingredient: keyof Counts) => {
+    siteCounts[site] = { ...zero(), ...siteCounts[site] };
+    siteCounts[site][ingredient]++;
+    all[ingredient]++;
+    counted = true;
+  };
+  // D2: Flour at most once per page load where Cookie Oven did work.
+  const work = (page: Page) => {
+    if (!page.flour) add(page.site, 'flour');
+    page.flour = true;
+  };
+  if (event.type === 'page') pages[event.tabId] = { site: event.site, popup: false, flour: false };
+  if (event.type === 'popup') {
+    const page = pages[event.tabId];
+    if (!page || page.popup) return; // at most one pop-up per page load
+    page.popup = true;
+    add(page.site, event.hidden ? 'eggs' : 'sugar');
+    work(page);
+  }
+  if (event.type === 'deleted') {
+    Object.values(pages).filter((p) => p.site === event.site).forEach(work);
+    const key = `${event.site}|${event.name}`; // a site has no "|"
+    if (!seen[key]) add(event.site, event.kind === 'marketing' ? 'chocochips' : 'butter'); // a returned tracker counts once per site per browser session
+    seen[key] = true;
+  }
+  await storage.session.set({ siteCounts, seen, pages });
+  if (counted) await storage.local.set({ totals: all });
 }
 
 // Records run one after another, so two at once lose no count; a failed one rejects and the next still runs.

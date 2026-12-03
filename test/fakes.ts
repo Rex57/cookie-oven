@@ -1,7 +1,8 @@
 // Fakes of the chrome API objects the modules take; every call is recorded in `calls`.
 // removeResult: what cookies.remove does ('ok' resolves details, 'null' resolves null, 'reject' rejects); stillThere: a second read finds the cookie.
 // jar: the cookies of each store (getAll gives partitioned ones only with a partitionKey); interruptAfter: after that many removes,
-// every cookies call throws, as when the service worker stops; session: the storage.session data at start.
+// every cookies call throws, as when the service worker stops; session: the storage.session data at start;
+// failSessionWrites: storage.session.set rejects.
 export function fakes(
   id = 'cookie-oven-id',
   saved: Record<string, unknown> = {},
@@ -13,6 +14,7 @@ export function fakes(
     jar = {} as Record<string, chrome.cookies.Cookie[]>,
     interruptAfter = Infinity,
     session = {} as Record<string, unknown>,
+    failSessionWrites = false,
   } = {},
 ) {
   const calls: string[] = [];
@@ -74,6 +76,7 @@ export function fakes(
         },
         set: async (items: Record<string, unknown>) => {
           calls.push('session.set');
+          if (failSessionWrites) throw new Error('QUOTA_BYTES quota exceeded');
           Object.assign(sessionData, items);
         },
         remove: async (key: string) => {

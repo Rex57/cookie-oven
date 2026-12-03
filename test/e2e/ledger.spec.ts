@@ -9,7 +9,7 @@ const totals = (worker: Worker) => worker.evaluate(async () => (await chrome.sto
 const rows = (popup: Page) =>
   popup.locator('table tbody tr').evaluateAll((trs) => trs.map((tr) => [tr.querySelector('th')!.textContent!.trim(), ...[...tr.querySelectorAll('td')].slice(1).map((td) => td.textContent!.trim())]));
 
-test('with Ordinary, a deleted _fbp shows Chocochips 1 for this site and all time, 0 in the other rows; storage.local holds no site', async ({ context, worker, server, openPopup }) => {
+test('with Ordinary, a deleted _fbp shows Chocochips 1 for this site and all time, Flour 1 for the open page (D2, T-3), 0 in the other rows; storage.local holds no site', async ({ context, worker, server, openPopup }) => {
   const page = await context.newPage();
   await page.goto(`${server}/blank.html`);
   await page.evaluate(() => (document.cookie = '_fbp=1; path=/'));
@@ -17,7 +17,7 @@ test('with Ordinary, a deleted _fbp shows Chocochips 1 for this site and all tim
   expect(await worker.evaluate(() => chrome.cookies.getAll({ name: '_fbp' }))).toEqual([]);
   const popup = await openPopup();
   await expect.poll(() => rows(popup)).toEqual([
-    ['Flour', '0', '0'],
+    ['Flour', '1', '1'], // the delete was work on the open page's site (D2)
     ['Sugar', '0', '0'],
     ['Chocochips', '1', '1'],
     ['Butter', '0', '0'],
@@ -62,4 +62,26 @@ test('_fbp set and deleted twice counts Chocochips 1; after a browser restart th
   const popup = await second.openPopup();
   await expect.poll(async () => counts(await rows(popup))).toEqual(['0', '1']);
   await second.context.close();
+});
+
+const thisSite = (rs: string[][], ...names: string[]) => names.map((n) => rs.find(([name]) => name === n)![1]);
+
+test('with Ordinary, the Complianz copy gets deny and the popup shows Sugar 1 and Flour 1; after a reload and a second deny, 2 and 2', async ({ context, worker, server, openPopup }) => {
+  const page = await context.newPage();
+  await page.goto(`${server}/complianz.html`);
+  await expect.poll(() => page.evaluate(() => (window as any).clicks), { timeout: 10_000 }).toEqual(['deny']);
+  await expect.poll(async () => (await totals(worker))?.sugar).toBe(1);
+  expect(thisSite(await rows(await openPopup()), 'Sugar', 'Flour', 'Eggs')).toEqual(['1', '1', '0']);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => (window as any).clicks), { timeout: 10_000 }).toEqual(['deny']);
+  await expect.poll(async () => (await totals(worker))?.sugar).toBe(2);
+  expect(thisSite(await rows(await openPopup()), 'Sugar', 'Flour', 'Eggs')).toEqual(['2', '2', '0']);
+});
+
+test('with Ordinary, the hide-only airtrfx pop-up gives Eggs 1 and Flour 1, no Sugar', async ({ context, worker, server, openPopup }) => {
+  const page = await context.newPage();
+  await page.goto(`${server}/airtrfx.html`);
+  await expect(page.locator('.gdpr__cta')).toBeHidden({ timeout: 10_000 });
+  await expect.poll(async () => (await totals(worker))?.eggs).toBe(1);
+  expect(thisSite(await rows(await openPopup()), 'Sugar', 'Flour', 'Eggs')).toEqual(['0', '1', '1']);
 });

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decodeRules, evalSnippets } from '@duckduckgo/autoconsent';
 import { handleConsentMessage } from '../src/consent.ts';
+import { readCounts } from '../src/ledger.ts';
 import { fakes } from './fakes.ts';
 
 const EXT_ID = 'cookie-oven-id';
@@ -128,3 +129,57 @@ for (const [kind, sender] of badSenders) {
     });
   }
 }
+
+// The ledger records (run 3, T-3): a page at the main frame's init, a pop-up at autoconsentDone (D2).
+const zero = { flour: 0, sugar: 0, chocochips: 0, butter: 0, eggs: 0, salt: 0 };
+const page = (deps: ReturnType<typeof fakes>['deps'], tab: Partial<chrome.tabs.Tab> = {}) => {
+  const url = 'https://www.shop.example/';
+  const sender = (frameId: number) => ({ id: EXT_ID, url, frameId, tab: { id: 7, url, ...tab } as chrome.tabs.Tab });
+  return {
+    init: () => handleConsentMessage({ type: 'init' }, sender(0), deps),
+    done: (isCosmetic = false, frameId = 0) => handleConsentMessage({ type: 'autoconsentDone', cmp: 'Complianz banner', isCosmetic }, sender(frameId), deps),
+  };
+};
+
+test('init then a done that is not cosmetic gives sugar 1 and flour 1; a second done in that page adds nothing; a new page and done give 2 and 2', async () => {
+  const { deps } = fakes(EXT_ID);
+  const tab = page(deps);
+  await tab.init();
+  await tab.done();
+  assert.deepEqual(await readCounts(deps.storage, 'shop.example'), { site: { ...zero, sugar: 1, flour: 1 }, all: { ...zero, sugar: 1, flour: 1 } });
+  await handleConsentMessage({ type: 'init' }, { id: EXT_ID, url: 'https://cmp.example/frame', frameId: 3, tab: { id: 7, url: 'https://www.shop.example/' } as chrome.tabs.Tab }, deps);
+  await tab.done(false, 3);
+  assert.deepEqual((await readCounts(deps.storage, 'shop.example')).all, { ...zero, sugar: 1, flour: 1 });
+  await tab.init();
+  await tab.done();
+  assert.deepEqual(await readCounts(deps.storage, 'shop.example'), { site: { ...zero, sugar: 2, flour: 2 }, all: { ...zero, sugar: 2, flour: 2 } });
+});
+
+for (const [kind, preset, counts] of [
+  ['a reject preset (Ordinary) gives eggs 1', 'ordinary', { eggs: 1, flour: 1 }],
+  ['an accept preset (Extra Chocochip) gives sugar 1', 'extra', { sugar: 1, flour: 1 }],
+] as const) {
+  test(`a cosmetic done with ${kind}`, async () => {
+    const { deps } = fakes(EXT_ID, { preset: { kind: preset, analytics: true, marketing: false } });
+    const tab = page(deps);
+    await tab.init();
+    await tab.done(true);
+    assert.deepEqual((await readCounts(deps.storage, 'shop.example')).site, { ...zero, ...counts });
+  });
+}
+
+test('a private tab records nothing', async () => {
+  const { calls, deps } = fakes(EXT_ID);
+  const tab = page(deps, { incognito: true });
+  await tab.init();
+  await tab.done();
+  assert.deepEqual(await readCounts(deps.storage, 'shop.example'), { site: zero, all: zero });
+  assert.deepEqual(calls.filter((c) => c.endsWith('set')), []);
+});
+
+test('when the storage write of a record rejects, init still answers with initResp and done does not reject', async () => {
+  const { deps } = fakes(EXT_ID, {}, { failWrites: true, failSessionWrites: true });
+  const tab = page(deps);
+  assert.equal(((await tab.init()) as any).type, 'initResp');
+  assert.equal(await tab.done(), undefined);
+});
