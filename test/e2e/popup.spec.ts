@@ -220,3 +220,47 @@ test('without reduced motion the cookie turns', async ({ context, server, openPo
   const names = await popup.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName));
   expect(names.filter((n) => n.endsWith('-spin'))).toHaveLength(1); // svelte scopes the keyframes name
 });
+
+test('resume: the pieces slide back, and every frame shows the cookie or its two pieces (fix F1)', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  const pause = popup.getByRole('button', { name: 'Pause on this site' });
+  await pause.click();
+  await expect(popup.locator('.half')).toHaveCount(2);
+  await popup.waitForTimeout(1_500); // the split ends (560 ms delay + 480 ms)
+  const frames = popup.evaluate(
+    () =>
+      new Promise<{ blank: number[]; slid: boolean }>((resolve) => {
+        const blank: number[] = [];
+        let slid = false;
+        const t0 = performance.now();
+        const tick = () => {
+          const whole = document.querySelector('.cookie > svg:not(.shadow):not(.half):not(.crack)')!;
+          const halves = [...document.querySelectorAll('.half')];
+          if (getComputedStyle(whole).visibility === 'hidden' && halves.length !== 2) blank.push(Math.round(performance.now() - t0));
+          if (halves.some((h) => h.getAnimations().length)) slid = true;
+          if (performance.now() - t0 < 700) setTimeout(tick, 30);
+          else resolve({ blank, slid });
+        };
+        tick();
+      }),
+  );
+  await pause.click();
+  expect(await frames).toEqual({ blank: [], slid: true });
+  await expect(popup.locator('.half')).toHaveCount(0);
+});
+
+test('the crack line is clipped to the cookie outline (fix F2)', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await popup.getByRole('button', { name: 'Pause on this site' }).click();
+  await expect(popup.locator('.crack .gap')).toHaveCount(1);
+  expect(
+    await popup.evaluate(() => {
+      const holder = document.querySelector('.crack .gap')!.closest('[clip-path]');
+      const id = holder?.getAttribute('clip-path')?.match(/#([^)]+)/)?.[1];
+      const outline = id && document.getElementById(id)?.querySelector('path');
+      return outline ? [outline.getAttribute('d'), /^rotate\(/.test(outline.getAttribute('transform') ?? '')] : null;
+    }),
+  ).toEqual([await popup.locator('.body > path').first().getAttribute('d'), true]);
+});

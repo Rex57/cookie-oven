@@ -20,7 +20,7 @@
   $effect(() => {
     if (!cracked) {
       crack = undefined;
-      const t = setTimeout(() => (joined = true), 320 * T);
+      const t = setTimeout(() => (joined = true), 300 * T); // the moment the pieces' join ends
       return () => clearTimeout(t);
     }
     // The angle where the turn stopped, so the crack, the pieces and the crumbs use screen directions.
@@ -67,7 +67,7 @@
   </svg>
   {#if crack}
     {#each crack.halves as h, i (i)}
-      <svg class="half" class:moving viewBox="-4 -4 108 108" aria-hidden="true" out:join style="--tx:{px(h.dx)};--ty:{px(h.dy)};--rot:{h.rot}deg;animation-delay:{SPLIT * T}ms">
+      <svg class="half" class:moving viewBox="-4 -4 108 108" aria-hidden="true" out:join|global style="--tx:{px(h.dx)};--ty:{px(h.dy)};--rot:{h.rot}deg;animation-delay:{SPLIT * T}ms">
         <defs>
           {@render defs()}
           <clipPath id="h{i}{uid}"><polygon points={h.poly} /></clipPath>
@@ -85,10 +85,11 @@
       </svg>
     {/each}
     {#if moving}
-      <svg class="crack" viewBox="-4 -4 108 108" aria-hidden="true" out:fade={{ duration: 200 * T }}>
-        <g class="line" style="animation-delay:{(SPLIT + 30) * T}ms">
-          <path class="gap" d={crack.main} in:draw={{ duration: 420 * T, delay: 80 * T }} />
-        </g>
+      <svg class="crack" viewBox="-4 -4 108 108" aria-hidden="true" out:fade|global={{ duration: 200 * T }}>
+        <defs><clipPath id="c{uid}"><path d={c.d} transform="rotate({angle} 50 50)" /></clipPath></defs>
+        <g clip-path="url(#c{uid})"><g class="line" style="animation-delay:{(SPLIT + 30) * T}ms">
+          <path class="gap" d={crack.main} in:draw|global={{ duration: 420 * T, delay: 80 * T }} />
+        </g></g>
         {#each crack.crumbs as cr, i (i)}
           <g class="crumb" style="--dx:{cr.dx}px;--dy:{cr.dy}px;--r:{cr.r}deg;animation-delay:{cr.delay}ms">
             <polygon points={cr.pts} fill={c.dough} stroke={c.edge} stroke-width="0.5" />
