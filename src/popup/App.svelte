@@ -11,6 +11,7 @@
   import { siteOf } from '../site.ts';
   import Cards from '../ui/Cards.svelte';
   import { T } from '../ui/motion.ts';
+  import { trap } from '../ui/trap.ts';
   import Help from './Help.svelte';
   import Ingredients from './Ingredients.svelte';
 
@@ -32,6 +33,7 @@
   let orderBtn = $state<HTMLButtonElement>();
   let ingredientsBtn = $state<HTMLButtonElement>();
   let page = $state<'home' | 'ingredients'>('home');
+  const modal = $derived(stage === 'phone' || help); // the phone or Help is open: the rest of the popup is inert (fix F11)
   const isPaused = $derived(!!site && paused.includes(site));
   const card = $derived(PRESETS.find((p) => p.id === preset?.kind)!);
   const choiceName = $derived(PRESETS.find((p) => p.id === choice?.kind)?.name);
@@ -101,27 +103,28 @@
       orderBtn?.focus();
     }, 3500 * T);
   }
-  function closeHelp() {
+  async function closeHelp() {
     help = false;
+    await tick(); // the header is no longer inert
     helpBtn?.focus();
   }
 </script>
 
 <div class="popup" bind:this={popupEl}>
-  <header>
+  <header inert={modal}>
     <img src="icons/icon-32.png" width="26" height="26" alt="" />
     <h1>Cookie Oven</h1>
     <button class="helpbtn" bind:this={helpBtn} disabled={stage !== 'idle'} aria-label="Help: what each control does" aria-expanded={help} onclick={() => (help = true)}>?</button>
   </header>
   {#if preset}
-    <div class="site">
+    <div class="site" inert={modal}>
       <span data-help="The site in this tab.">{site ?? 'Not a web page'}</span>
       <button class="pause" aria-pressed={isPaused} disabled={!site} aria-describedby={site ? undefined : 'why'} data-help="Turn Cookie Oven off on this site only. The cookie cracks." onclick={pause}>Pause on this site</button>
     </div>
-    {#if !site}<p id="why" class="why">Cookie Oven does not run on this page.</p>{/if}
+    {#if !site}<p id="why" class="why" inert={modal}>Cookie Oven does not run on this page.</p>{/if}
     <main>
       {#if page === 'home'}
-      <section class="home">
+      <section class="home" inert={modal}>
         <div class="stage">
           <div data-help="Your cookie. More chips: more cookies allowed." in:roll|global out:roll|global>
             {#if showCookie}
@@ -148,12 +151,12 @@
         </div>
       </section>
       {:else if counts}
-        <Ingredients {counts} {site} onback={home} />
+        <div inert={modal}><Ingredients {counts} {site} onback={home} /></div>
       {/if}
       {#if stage === 'phone' && choice}
         <div class="backdrop" role="presentation" onclick={closePhone} transition:fade={{ duration: 200 * T }}></div>
         <!-- svelte-ignore a11y_no_static_element_interactions -->
-        <div class="phonewrap" bind:this={phoneEl} onkeydown={(e) => e.key === 'Escape' && closePhone()} in:fly={{ y: 560, duration: 500 * T }} out:fly={{ y: 560, duration: 400 * T }}>
+        <div class="phonewrap" bind:this={phoneEl} use:trap onkeydown={(e) => e.key === 'Escape' && closePhone()} in:fly={{ y: 560, duration: 500 * T }} out:fly={{ y: 560, duration: 400 * T }}>
           <Phone label="Order a cookie">
             <div class="appbar"><b class="display">Order</b><button class="x" aria-label="Close" onclick={closePhone}>✕</button></div>
             <div class="body"><Cards bind:preset={choice} /></div>

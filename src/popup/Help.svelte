@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { fade } from 'svelte/transition';
   import { T } from '../ui/motion.ts';
+  import { trap } from '../ui/trap.ts';
 
   // The "?" coach marks (prototype Help): a ring, a number and a note for each visible control with data-help.
   let { root, onclose }: { root: HTMLElement; onclose: () => void } = $props();
@@ -32,7 +33,7 @@
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<div class="help" role="dialog" aria-modal="true" aria-label="What each control does" tabindex="-1" onclick={onclose} transition:fade={{ duration: 180 * T }}>
+<div class="help" role="dialog" aria-modal="true" aria-label="What each control does" tabindex="-1" use:trap onclick={onclose} transition:fade={{ duration: 180 * T }}>
   <svg class="dim" width={BW} height={BH} aria-hidden="true">
     <defs><mask id="holes"><rect width={BW} height={BH} fill="#fff" />{#each marks as m (m.n)}<rect x={m.x - 4} y={m.y - 4} width={m.w + 8} height={m.h + 8} rx="12" fill="#000" />{/each}</mask></defs>
     <rect width={BW} height={BH} fill="rgba(25,3,0,.62)" mask="url(#holes)" />
