@@ -7,7 +7,7 @@ import { dist, test, expect } from './fixtures.ts';
 const totals = (worker: Worker) => worker.evaluate(async () => (await chrome.storage.local.get(['totals'])).totals as Record<string, number> | undefined);
 // Each row of the popup's Ingredients table: its name, this site, all time.
 const rows = (popup: Page) =>
-  popup.locator('table tbody tr').evaluateAll((trs) => trs.map((tr) => [tr.querySelector('th')!.textContent!.trim(), ...[...tr.querySelectorAll('td')].slice(1).map((td) => td.textContent!.trim())]));
+  popup.locator('table tbody tr').evaluateAll((trs) => trs.map((tr) => [tr.querySelector('th')!.textContent!.trim(), ...Array.from(tr.querySelectorAll('td')).slice(1).map((td) => td.textContent!.trim())]));
 
 test('with Ordinary, a deleted _fbp shows Chocochips 1 for this site and all time, Flour 1 for the open page (D2, T-3), 0 in the other rows; storage.local holds no site', async ({ context, worker, server, openPopup }) => {
   const page = await context.newPage();
