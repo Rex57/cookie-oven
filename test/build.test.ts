@@ -126,6 +126,16 @@ test('the 16 and 32 px icons are the simple oven: a bold dark outline and one wi
   }
 });
 
+test('dist/chromium/privacy.html is byte-equal to docs/privacy.html and names each permission and host permission (T-3, D2)', () => {
+  const run = build('--target', 'chromium');
+  assert.equal(run.status, 0, run.stderr);
+  const page = readFileSync(join(root, 'dist/chromium/privacy.html'));
+  assert.ok(page.equals(readFileSync(join(root, 'docs/privacy.html'))));
+  const m = JSON.parse(readFileSync(join(root, 'dist/chromium/manifest.json'), 'utf8'));
+  const text = page.toString('utf8');
+  assert.deepEqual([...m.permissions, ...m.host_permissions].filter((p: string) => !text.includes(`<code>${p}</code>`)), []);
+});
+
 // T-2: the release package (D7, D10, D11).
 const zipFile = join(root, 'dist/cookie-oven-chromium-1.0.0.zip');
 const unzip = (...args: string[]) => spawnSync('unzip', args, { encoding: 'utf8' }).stdout;

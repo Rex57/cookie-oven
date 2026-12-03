@@ -271,5 +271,8 @@
   },
   "newCookieOnTray": {
     "message": "The new cookie on the tray"
+  },
+  "privacy": {
+    "message": "Privacy"
   }
 }

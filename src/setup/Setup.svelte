@@ -28,11 +28,14 @@
   {/if}
   {#if done}<p role="status">{chrome.i18n.getMessage('setupDone')}</p>{/if}
   {#if error}<p role="alert">{error}</p>{/if}
+  <p class="privacy"><a href="privacy.html" target="_blank">{chrome.i18n.getMessage('privacy')}</a></p>
 </main>
 
 <style>
   main { max-width: 380px; margin: 40px auto; padding: 0 16px; }
   h1 { font-size: 34px; margin: 0 0 4px; text-align: center; }
   main > p { text-align: center; color: var(--muted); }
+  .privacy { font-size: 12px; }
+  .privacy a { color: var(--muted); }
   .start { display: block; width: 100%; border: 0; border-radius: 999px; padding: 12px; background: var(--accent); color: #fff; font-size: 20px; }
 </style>

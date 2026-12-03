@@ -44,7 +44,7 @@
   }
   // k widens the grid: the first frame, which the measured pass replaces at once, needs only a rough place
   function place(height: (i: number, w: number) => number, k = 1) {
-    const fixed: Rect[] = [...rects.map((m) => ({ left: m.x - 6, top: m.y - 6, w: m.w + 12, h: m.h + 12 })), { left: BW - 90, top: 4, w: 86, h: 36 }];
+    const fixed: Rect[] = [...rects.map((m) => ({ left: m.x - 6, top: m.y - 6, w: m.w + 12, h: m.h + 12 })), { left: BW - 160, top: 4, w: 156, h: 36 }]; // "Privacy" and "Got it"
     // the good spots of each note, best first, found once; the search skips those that hit a note already placed
     const good = rects.map((_, i) => spots(i, (w) => height(i, w), fixed, k).sort((a, b) => a.score - b.score));
     const order = rects.map((_, i) => i).sort((a, b) => good[a].length - good[b].length);
@@ -104,6 +104,7 @@
     {#each marks as m (m.n)}<li class="note" bind:this={notes[m.n - 1]} style:left="{m.left}px" style:top="{m.top}px" style:width="{m.nw}px"><b aria-hidden="true">{m.n}</b> {m.text}</li>{/each}
   </ol>
   <button class="close" bind:this={closeBtn} onclick={onclose}>{chrome.i18n.getMessage('gotIt')}</button>
+  <a class="privacy" href="privacy.html" target="_blank">{chrome.i18n.getMessage('privacy')}</a>
 </div>
 
 <style>
@@ -114,5 +115,6 @@
   ol { margin: 0; padding: 0; list-style: none; }
   .note { position: absolute; box-sizing: border-box; background: #fff; color: var(--ink); border-radius: 10px; padding: 5px 8px; font-size: 11px; line-height: 14px; box-shadow: 0 6px 16px rgba(25, 3, 0, 0.25); }
   .note b { color: var(--accent); margin-right: 2px; }
+  .privacy { position: absolute; top: 13px; right: 96px; color: #fff; font-size: 12px; }
   .close { position: absolute; top: 9px; right: 10px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; padding: 5px 14px; font-weight: 700; }
 </style>

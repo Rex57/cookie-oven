@@ -27,6 +27,7 @@ copyFileSync(join(root, 'LICENSE'), join(out, 'LICENSE'));
 cpSync(join(root, '_locales'), join(out, '_locales'), { recursive: true });
 copyFileSync(join(root, 'src/popup/popup.html'), join(out, 'popup.html'));
 copyFileSync(join(root, 'src/setup/setup.html'), join(out, 'setup.html'));
+copyFileSync(join(root, 'docs/privacy.html'), join(out, 'privacy.html')); // D2: the same file GitHub Pages serves from docs
 cpSync(join(root, 'src/icons'), join(out, 'icons'), { recursive: true, filter: (f) => !f.endsWith('.svg') }); // D5: the committed PNGs
 const result = await esbuild.build({
   metafile: true,
