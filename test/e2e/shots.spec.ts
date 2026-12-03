@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dist, expect, test } from './fixtures.ts';
 
@@ -119,8 +119,27 @@ test('store images', async ({ context, worker, server, openPopup, setupPage }) =
   expect(name).toEqual({ text: 'example.com', covered: 0 });
   await frame('5-help', await popup.screenshot(), 'Every control explains itself.');
 
-  copyFileSync(join(dist, 'icons/icon-128.png'), join(dir, 'icon-128.png'));
   const oven = `data:image/svg+xml;base64,${readFileSync(join(dist, '../../src/icons/oven.svg')).toString('base64')}`;
+  // F2: the Chrome Web Store icon: 96 x 96 art centred on a clear 128 x 128 canvas (16 px of padding)
+  await canvas.setViewportSize({ width: 128, height: 128 });
+  await canvas.setContent(`<body style="margin:0;width:128px;height:128px;display:grid;place-items:center;background:transparent"><img src="${oven}" width="96" height="96"></body>`);
+  await canvas.screenshot({ path: join(dir, 'icon-128.png'), omitBackground: true });
+  // the box of its non-clear pixels, read back from the file
+  const icon = readFileSync(join(dir, 'icon-128.png')).toString('base64');
+  const bbox = await canvas.evaluate(async (b64) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${b64}`;
+    await img.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
+    const g = c.getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    const { data } = g.getImageData(0, 0, c.width, c.height);
+    let [x0, y0, x1, y1] = [c.width, c.height, -1, -1];
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (data[(y * c.width + x) * 4 + 3] > 0) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+    return [x0, y0, x1 + 1, y1 + 1];
+  }, icon);
+  expect(Math.min(...bbox), `icon art box ${bbox}`).toBeGreaterThanOrEqual(16);
+  expect(Math.max(...bbox), `icon art box ${bbox}`).toBeLessThanOrEqual(112);
   for (const [name, w, h, bg, art] of [['edge-logo-300', 300, 300, '#fff8f2', 232], ['promo-small-440x280', 440, 280, '#fb5e0d', 200]] as const) {
     await canvas.setViewportSize({ width: w, height: h });
     await canvas.setContent(`<body style="margin:0;width:${w}px;height:${h}px;display:grid;place-items:center;background:${bg}"><img src="${oven}" width="${art}" height="${art}"></body>`);
