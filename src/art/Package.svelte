@@ -6,6 +6,7 @@
   const r = $derived(Math.min(1, Math.max(0, ratio)));
   const level = (bottom: number, height: number) => bottom - height * r; // the top of the content
   const wave = (y: number, x0: number, x1: number) => `M${x0} ${y} q${(x1 - x0) / 4} -3 ${(x1 - x0) / 2} 0 t${(x1 - x0) / 2} 0`;
+  const wrapTop = $derived(22 + 42 * r); // A1: the butter wrap's top edge; 64 at full, so the fold stays above the label
   const eggs = $derived(r > 0 ? Math.max(1, Math.round(r * 6)) : 0);
   const EGGS = [[22, 52], [40, 52], [58, 52], [22, 66], [40, 66], [58, 66]]; // back row, then front row
   const CHIPS = Array.from({ length: 21 }, (_, i) => [27 + (i % 7) * 4.4 + (Math.floor(i / 7) % 2) * 2, 80 - Math.floor(i / 7) * 5]);
@@ -52,17 +53,22 @@
     </g>
     <rect x="24" y="56" width="32" height="28" rx="6" fill="none" stroke={ink} stroke-width="1" />
   {:else if kind === 'butter'}
-    <defs><linearGradient id="butter-{uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe58a" /><stop offset="1" stop-color="#f2c94c" /></linearGradient></defs>
-    <!-- the butter: the open part grows with the count -->
-    <path d="M14 48 l8 -8 h{14 + 40 * r} l-8 8 Z" fill="#fff2b3" stroke={ink} stroke-width="1" />
-    <rect x="14" y="48" width={14 + 40 * r} height="28" fill="url(#butter-{uid})" stroke={ink} stroke-width="1" />
-    <path d="M{28 + 40 * r} 48 l8 -8 v28 l-8 8 Z" fill="#e8b93a" stroke={ink} stroke-width="1" />
-    <!-- the paper wrap -->
-    <path d="M10 46 l8 -8 h22 l-8 8 Z" fill="#fff8f2" stroke={ink} stroke-width="1" />
-    <rect x="10" y="46" width="22" height="32" fill="#fff8f2" stroke={ink} stroke-width="1" />
-    <path d="M32 46 l8 -8 v32 l-8 8 Z" fill="#efe2d4" stroke={ink} stroke-width="1" />
-    <rect x="10" y="55" width="22" height="13" fill="#fb5e0d" />
-    <text x="21" y="64" class="name light" style:font-size="6.4px">Butter</text>
+    <!-- A1: a butter stick standing in its paper wrap; the more it counts, the more of the stick is out of the wrap -->
+    <defs><linearGradient id="butter-{uid}" x1="0" x2="1"><stop offset="0" stop-color="#ffe58a" /><stop offset="1" stop-color="#f2c94c" /></linearGradient></defs>
+    <path d="M16 22 L24 14 H64 L56 22 Z" fill="#fff2b3" stroke={ink} stroke-width="1.1" />
+    <rect x="16" y="22" width="40" height="66" fill="url(#butter-{uid})" stroke={ink} stroke-width="1.1" />
+    <path d="M56 22 L64 14 V80 L56 88 Z" fill="#e8b93a" stroke={ink} stroke-width="1.1" />
+    <!-- the wrap: its top edge goes down as the stick comes out; a folded-back paper band marks the edge -->
+    <rect x="15" y={wrapTop} width="42" height={89 - wrapTop} fill="#fff8f2" stroke={ink} stroke-width="1.1" />
+    <path d="M57 {wrapTop} L65 {wrapTop - 8} V81 L57 89 Z" fill="#efe2d4" stroke={ink} stroke-width="1.1" />
+    {#if r === 0}
+      <path d="M15 22 L23 14 H65 L57 22 Z" fill="#fff8f2" stroke={ink} stroke-width="1.1" />
+      <path d="M23 14 L36 22 M65 14 L44 22" fill="none" stroke="#c9b9a6" stroke-width="0.8" />
+    {:else}
+      <path d="M15 {wrapTop} H57 L54 {wrapTop + 5} H18 Z" fill="#efe2d4" stroke={ink} stroke-width="0.8" />
+    {/if}
+    <rect x="15" y="70" width="42" height="13" fill="#fb5e0d" />
+    <text x="36" y="79.6" class="name light" style:font-size="9px">Butter</text>
   {:else if kind === 'eggs'}
     <!-- the open lid behind, the tray of six cups, the eggs (back row first), the front lip -->
     <path d="M10 22 L70 22 L68 40 L12 40 Z" fill="#c9b99f" stroke={ink} stroke-width="1.1" />
