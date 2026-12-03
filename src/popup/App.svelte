@@ -151,12 +151,12 @@
             </div>
           {/if}
         </div>
-        <div class="caption" out:fade|global={{ duration: 200 * T }}>
+        <div class="caption" out:fade|global={{ duration: 200 * T }} in:fade|global={{ duration: intro(300), delay: intro(400) }}>
           <h2>{card.name}</h2>
           <p class="label" class:paused={isPaused}>{isPaused ? 'Paused on this site' : card.label}</p>
         </div>
         {#if error}<p role="alert">{error}</p>{/if}
-        {#if !setupDone}<button class="finish" out:fade|global={{ duration: 200 * T }} data-help="Finish the setup: pick your first cookie." onclick={finishSetup}>Finish setup</button>{/if}
+        {#if !setupDone}<button class="finish" out:fade|global={{ duration: 200 * T }} in:fade|global={{ duration: intro(300), delay: intro(400) }} data-help="Finish the setup: pick your first cookie." onclick={finishSetup}>Finish setup</button>{/if}
         <div class="actions" out:fade|global={{ duration: 200 * T }} in:fade|global={{ duration: intro(300), delay: intro(400) }}>
           <button class="primary" bind:this={orderBtn} data-help="Pick a new cookie: a new cookie rule for all sites." data-help-pos="above" disabled={stage !== 'idle'} onclick={openPhone}>Make an order</button>
           <button class="secondary" bind:this={ingredientsBtn} data-help="See what Cookie Oven did." data-help-pos="above" disabled={stage !== 'idle' || !counts} onclick={() => (page = 'ingredients')}>Ingredients</button>
