@@ -345,7 +345,7 @@ test('focus stays inside the order phone and the Help dialog; Tab from the last 
   await popup.keyboard.press('Shift+Tab');
   expect(await inside('Order a cookie')).toBe(true);
   await expect(popup.getByRole('button', { name: 'Help: what each control does' })).toHaveJSProperty('inert', false);
-  expect(await popup.locator('header').evaluate((h) => h.inert)).toBe(true);
+  expect(await popup.locator('header').evaluate((h) => (h as HTMLElement).inert)).toBe(true);
   await popup.keyboard.press('Escape');
 
   await popup.getByRole('button', { name: 'Help: what each control does' }).click();
