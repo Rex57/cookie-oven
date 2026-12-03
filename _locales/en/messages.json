@@ -1,0 +1,275 @@
+{
+  "extName": {
+    "message": "Cookie Oven: cookie consent and cleanup"
+  },
+  "extShortName": {
+    "message": "Cookie Oven"
+  },
+  "extDescription": {
+    "message": "Answers cookie consent pop-ups for you, from one preset."
+  },
+  "presetExtra": {
+    "message": "Extra Chocochip"
+  },
+  "presetExtraLabel": {
+    "message": "Accept all cookies"
+  },
+  "presetOrdinary": {
+    "message": "Ordinary"
+  },
+  "presetOrdinaryLabel": {
+    "message": "Say no, remove ad trackers"
+  },
+  "presetPlain": {
+    "message": "Plain"
+  },
+  "presetPlainLabel": {
+    "message": "Say no, remove all trackers"
+  },
+  "presetCustom": {
+    "message": "Custom"
+  },
+  "presetCustomLabel": {
+    "message": "Make your own mix"
+  },
+  "helpButton": {
+    "message": "Help: what each control does"
+  },
+  "siteHelp": {
+    "message": "The site in this tab."
+  },
+  "notAWebPage": {
+    "message": "Not a web page"
+  },
+  "pauseHelp": {
+    "message": "Turn Cookie Oven off on this site only. The cookie cracks."
+  },
+  "pause": {
+    "message": "Pause on this site"
+  },
+  "notRunHere": {
+    "message": "Cookie Oven does not run on this page."
+  },
+  "cookieHelp": {
+    "message": "Your cookie. More chips: more cookies allowed."
+  },
+  "cookieWithChips": {
+    "message": "$NAME$ cookie with $CHIPS$ chips",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "chips": {
+        "content": "$2"
+      }
+    }
+  },
+  "pausedHere": {
+    "message": "Paused on this site"
+  },
+  "notSaved": {
+    "message": "Not saved: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "orderNotSaved": {
+    "message": "Your order was not saved: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "finishHelp": {
+    "message": "Finish the setup: pick your first cookie."
+  },
+  "finishSetup": {
+    "message": "Finish setup"
+  },
+  "orderHelp": {
+    "message": "Pick a new cookie: a new cookie rule for all sites."
+  },
+  "makeOrder": {
+    "message": "Make an order"
+  },
+  "ingredientsHelp": {
+    "message": "See what Cookie Oven did."
+  },
+  "ingredients": {
+    "message": "Ingredients"
+  },
+  "orderPhone": {
+    "message": "Order a cookie"
+  },
+  "order": {
+    "message": "Order"
+  },
+  "close": {
+    "message": "Close"
+  },
+  "placeOrder": {
+    "message": "Place order: $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "helpDialog": {
+    "message": "What each control does"
+  },
+  "gotIt": {
+    "message": "Got it"
+  },
+  "backHelp": {
+    "message": "Go back to your cookie."
+  },
+  "myCookie": {
+    "message": "My cookie"
+  },
+  "period": {
+    "message": "Period"
+  },
+  "periodHelp": {
+    "message": "Counts for this site, or for all time."
+  },
+  "thisSite": {
+    "message": "This site"
+  },
+  "allTime": {
+    "message": "All time"
+  },
+  "packagesHelp": {
+    "message": "Each package is one count. Point at a package, or move the focus to it, to see its number."
+  },
+  "flour": {
+    "message": "Flour"
+  },
+  "flourMany": {
+    "message": "page visits where Cookie Oven did work"
+  },
+  "flourOne": {
+    "message": "page visit where Cookie Oven did work"
+  },
+  "sugar": {
+    "message": "Sugar"
+  },
+  "sugarMany": {
+    "message": "cookie pop-ups answered"
+  },
+  "sugarOne": {
+    "message": "cookie pop-up answered"
+  },
+  "chocochips": {
+    "message": "Chocochips"
+  },
+  "chocochipsMany": {
+    "message": "ad trackers deleted"
+  },
+  "chocochipsOne": {
+    "message": "ad tracker deleted"
+  },
+  "butter": {
+    "message": "Butter"
+  },
+  "butterMany": {
+    "message": "analytics trackers deleted"
+  },
+  "butterOne": {
+    "message": "analytics tracker deleted"
+  },
+  "eggs": {
+    "message": "Eggs"
+  },
+  "eggsMany": {
+    "message": "pop-ups hidden"
+  },
+  "eggsOne": {
+    "message": "pop-up hidden"
+  },
+  "salt": {
+    "message": "Salt"
+  },
+  "saltMany": {
+    "message": "unknown cookies left alone"
+  },
+  "saltOne": {
+    "message": "unknown cookie left alone"
+  },
+  "onThisSite": {
+    "message": "on this site"
+  },
+  "allTimeLower": {
+    "message": "all time"
+  },
+  "setupTitle": {
+    "message": "Set up Cookie Oven"
+  },
+  "setupIntro": {
+    "message": "Pick one cookie for every site. Swipe the card, or use the arrow keys."
+  },
+  "startBaking": {
+    "message": "Start baking"
+  },
+  "setupDone": {
+    "message": "Your oven is on. You can close this tab, and change the cookie later from the toolbar."
+  },
+  "card": {
+    "message": "card"
+  },
+  "cookieNamed": {
+    "message": "$NAME$ cookie",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "previousCard": {
+    "message": "Previous card"
+  },
+  "nextCard": {
+    "message": "Next card"
+  },
+  "toppings": {
+    "message": "Toppings"
+  },
+  "analyticsChips": {
+    "message": "Analytics chips"
+  },
+  "analyticsChipsNote": {
+    "message": "measure your visits"
+  },
+  "marketingChips": {
+    "message": "Marketing chips"
+  },
+  "marketingChipsNote": {
+    "message": "follow you for ads"
+  },
+  "siteSettings": {
+    "message": "Site settings"
+  },
+  "siteSettingsNote": {
+    "message": "always included"
+  },
+  "cookieCracked": {
+    "message": "$LABEL$, broken in two: Cookie Oven is paused on this site",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "ovenOpen": {
+    "message": "The oven, open"
+  },
+  "ovenBaking": {
+    "message": "The oven, baking"
+  },
+  "newCookieOnTray": {
+    "message": "The new cookie on the tray"
+  }
+}

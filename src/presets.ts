@@ -2,11 +2,12 @@ export type CookieType = 'analytics' | 'marketing';
 // The storage.local `preset` shape (design, Data); analytics and marketing are Custom's switches.
 export type Preset = { kind: 'extra' | 'ordinary' | 'plain' | 'custom'; analytics: boolean; marketing: boolean };
 
+// name and label: keys of _locales/en/messages.json (T-1)
 export const PRESETS = [
-  { id: 'extra', name: 'Extra Chocochip', label: 'Accept all cookies' },
-  { id: 'ordinary', name: 'Ordinary', label: 'Say no, remove ad trackers' },
-  { id: 'plain', name: 'Plain', label: 'Say no, remove all trackers' },
-  { id: 'custom', name: 'Custom', label: 'Make your own mix' },
+  { id: 'extra', name: 'presetExtra', label: 'presetExtraLabel' },
+  { id: 'ordinary', name: 'presetOrdinary', label: 'presetOrdinaryLabel' },
+  { id: 'plain', name: 'presetPlain', label: 'presetPlainLabel' },
+  { id: 'custom', name: 'presetCustom', label: 'presetCustomLabel' },
 ] as const;
 
 // D4: the new preset refuses a type the old one allowed, or the answer changes from accept to reject.

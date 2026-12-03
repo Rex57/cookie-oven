@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { PRESETS, isStricter, policyFor } from '../src/presets.ts';
+
+const messages = JSON.parse(readFileSync(new URL('../_locales/en/messages.json', import.meta.url), 'utf8'));
 
 test('the four presets, in order, with the names and labels of decision "Presets"', () => {
   assert.deepEqual(
-    PRESETS.map((p) => [p.name, p.label]),
+    PRESETS.map((p) => [messages[p.name].message, messages[p.label].message]),
     [
       ['Extra Chocochip', 'Accept all cookies'],
       ['Ordinary', 'Say no, remove ad trackers'],

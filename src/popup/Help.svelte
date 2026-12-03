@@ -93,7 +93,7 @@
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<div class="help" role="dialog" aria-modal="true" aria-label="What each control does" tabindex="-1" use:trap onclick={onclose} transition:fade={{ duration: 180 * T }}>
+<div class="help" role="dialog" aria-modal="true" aria-label={chrome.i18n.getMessage('helpDialog')} tabindex="-1" use:trap onclick={onclose} transition:fade={{ duration: 180 * T }}>
   <svg class="dim" width={BW} height={BH} aria-hidden="true">
     <defs><mask id="holes"><rect width={BW} height={BH} fill="#fff" />{#each marks as m (m.n)}<rect x={m.x - 4} y={m.y - 4} width={m.w + 8} height={m.h + 8} rx="12" fill="#000" />{/each}</mask></defs>
     <rect width={BW} height={BH} fill="rgba(25,3,0,.62)" mask="url(#holes)" />
@@ -103,7 +103,7 @@
   <ol>
     {#each marks as m (m.n)}<li class="note" bind:this={notes[m.n - 1]} style:left="{m.left}px" style:top="{m.top}px" style:width="{m.nw}px"><b aria-hidden="true">{m.n}</b> {m.text}</li>{/each}
   </ol>
-  <button class="close" bind:this={closeBtn} onclick={onclose}>Got it</button>
+  <button class="close" bind:this={closeBtn} onclick={onclose}>{chrome.i18n.getMessage('gotIt')}</button>
 </div>
 
 <style>

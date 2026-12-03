@@ -19,6 +19,7 @@ const out = join(root, 'dist', target);
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 copyFileSync(join(root, 'src', `manifest.${target}.json`), join(out, 'manifest.json'));
+cpSync(join(root, '_locales'), join(out, '_locales'), { recursive: true });
 copyFileSync(join(root, 'src/popup/popup.html'), join(out, 'popup.html'));
 copyFileSync(join(root, 'src/setup/setup.html'), join(out, 'setup.html'));
 cpSync(join(root, 'src/icons'), join(out, 'icons'), { recursive: true, filter: (f) => !f.endsWith('.svg') }); // D5: the committed PNGs

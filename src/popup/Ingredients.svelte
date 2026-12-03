@@ -16,12 +16,12 @@
   // D7: what each package counts (design, ledger row).
   // fix F13: [key, name, what for many, what for one]
   const ITEMS: [keyof Counts, string, string, string][] = [
-    ['flour', 'Flour', 'page visits where Cookie Oven did work', 'page visit where Cookie Oven did work'],
-    ['sugar', 'Sugar', 'cookie pop-ups answered', 'cookie pop-up answered'],
-    ['chocochips', 'Chocochips', 'ad trackers deleted', 'ad tracker deleted'],
-    ['butter', 'Butter', 'analytics trackers deleted', 'analytics tracker deleted'],
-    ['eggs', 'Eggs', 'pop-ups hidden', 'pop-up hidden'],
-    ['salt', 'Salt', 'unknown cookies left alone', 'unknown cookie left alone'],
+    ['flour', chrome.i18n.getMessage('flour'), chrome.i18n.getMessage('flourMany'), chrome.i18n.getMessage('flourOne')],
+    ['sugar', chrome.i18n.getMessage('sugar'), chrome.i18n.getMessage('sugarMany'), chrome.i18n.getMessage('sugarOne')],
+    ['chocochips', chrome.i18n.getMessage('chocochips'), chrome.i18n.getMessage('chocochipsMany'), chrome.i18n.getMessage('chocochipsOne')],
+    ['butter', chrome.i18n.getMessage('butter'), chrome.i18n.getMessage('butterMany'), chrome.i18n.getMessage('butterOne')],
+    ['eggs', chrome.i18n.getMessage('eggs'), chrome.i18n.getMessage('eggsMany'), chrome.i18n.getMessage('eggsOne')],
+    ['salt', chrome.i18n.getMessage('salt'), chrome.i18n.getMessage('saltMany'), chrome.i18n.getMessage('saltOne')],
   ];
   const shown = $derived(counts[view]);
   const max = $derived(Math.max(...Object.values(shown)) || 1);
@@ -31,15 +31,15 @@
 
 <section class="ing">
   <div class="head" in:fly|global={{ x: 320, duration: 450 * T }} out:fly|global={{ x: 320, duration: 300 * T }}>
-    <button class="back display" bind:this={back} data-help="Go back to your cookie." onclick={onback}><span aria-hidden="true">←</span> My cookie</button>
+    <button class="back display" bind:this={back} data-help={chrome.i18n.getMessage('backHelp')} onclick={onback}><span aria-hidden="true">←</span> {chrome.i18n.getMessage('myCookie')}</button>
     <!-- fix F12: two toggle buttons, not tabs (no tab panel and no arrow-key pattern to keep) -->
-    <div class="tabs" role="group" aria-label="Period" data-help="Counts for this site, or for all time.">
-      <button aria-pressed={view === 'site'} disabled={!site} onclick={() => (view = 'site')}>This site</button>
-      <button aria-pressed={view === 'all'} onclick={() => (view = 'all')}>All time</button>
+    <div class="tabs" role="group" aria-label={chrome.i18n.getMessage('period')} data-help={chrome.i18n.getMessage('periodHelp')}>
+      <button aria-pressed={view === 'site'} disabled={!site} onclick={() => (view = 'site')}>{chrome.i18n.getMessage('thisSite')}</button>
+      <button aria-pressed={view === 'all'} onclick={() => (view = 'all')}>{chrome.i18n.getMessage('allTime')}</button>
     </div>
   </div>
-  <h2 in:fly|global={{ x: 320, duration: 450 * T, delay: 60 * T }} out:fade|global={{ duration: 150 * T }}>Ingredients</h2>
-  <div class="grid" data-help="Each package is one count. Point at a package, or move the focus to it, to see its number.">
+  <h2 in:fly|global={{ x: 320, duration: 450 * T, delay: 60 * T }} out:fade|global={{ duration: 150 * T }}>{chrome.i18n.getMessage('ingredients')}</h2>
+  <div class="grid" data-help={chrome.i18n.getMessage('packagesHelp')}>
     {#each ITEMS as [key, name, many, one], i (key)}
       {@const what = shown[key] === 1 ? one : many}
       <div class="cell" in:fly|global={{ x: 340, duration: 500 * T, delay: (180 + i * 90) * T }} out:fly|global={{ x: 340, duration: 300 * T }}>
@@ -48,7 +48,7 @@
           <span class="display">{name}</span>
         </button>
         {#if tip === key}
-          <div class="tip" class:below={i < 3} role="tooltip"><b>{num(shown[key])}</b> {what}<br /><small>{view === 'site' ? 'on this site' : 'all time'}</small></div>
+          <div class="tip" class:below={i < 3} role="tooltip"><b>{num(shown[key])}</b> {what}<br /><small>{view === 'site' ? chrome.i18n.getMessage('onThisSite') : chrome.i18n.getMessage('allTimeLower')}</small></div>
         {/if}
       </div>
     {/each}

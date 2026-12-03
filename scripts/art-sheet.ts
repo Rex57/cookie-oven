@@ -3,7 +3,7 @@
 import { chromium } from '@playwright/test';
 import * as esbuild from 'esbuild';
 import sveltePlugin from 'esbuild-svelte';
-import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -15,7 +15,11 @@ if (!outPng) {
 }
 const root = join(import.meta.dirname, '..');
 const dir = mkdtempSync(join(tmpdir(), 'cookie-oven-art-'));
+// The sheet is a plain page with no chrome.i18n: a stand-in reads _locales/en/messages.json ($1 to $9 for the placeholders).
+const messages = readFileSync(join(root, '_locales/en/messages.json'), 'utf8');
+const i18n = `const M = ${messages}; globalThis.chrome = { i18n: { getMessage: (k, s) => M[k].message.replace(/\\$(\\w+)\\$/g, (_, p) => [s].flat()[M[k].placeholders[p.toLowerCase()].content.slice(1) - 1]) } };`;
 await esbuild.build({
+  banner: { js: i18n },
   stdin: { contents: "import '../ui/base.css'; import { mount } from 'svelte'; import Sheet from './Sheet.svelte'; mount(Sheet, { target: document.body });", resolveDir: join(root, 'src/art'), loader: 'ts' },
   outfile: join(dir, 'sheet.js'),
   bundle: true,

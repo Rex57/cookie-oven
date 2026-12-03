@@ -8,7 +8,7 @@
   const ink = '#190300';
 </script>
 
-<div class="oven" role="img" aria-label={open ? 'The oven, open' : 'The oven, baking'}>
+<div class="oven" role="img" aria-label={open ? chrome.i18n.getMessage('ovenOpen') : chrome.i18n.getMessage('ovenBaking')}>
   <svg class="base" width="230" height="200" viewBox="0 0 230 200" aria-hidden="true">
     <defs>
       <linearGradient id="body-{uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a33" /><stop offset="1" stop-color="#e14d05" /></linearGradient>
@@ -31,7 +31,7 @@
     <rect x="40" y="122" width="150" height="4" rx="2" fill="#5a2a12" />
   </svg>
   <div class="tray" class:out={trayOut}>
-    <div class="on"><Cookie {seed} {preset} size={84} label="The new cookie on the tray" /></div>
+    <div class="on"><Cookie {seed} {preset} size={84} label={chrome.i18n.getMessage('newCookieOnTray')} /></div>
     <!-- A3: a flat baking tray with a rim: the floor lies behind the cookie, the front rim in front of its bottom edge -->
     <div class="pan" aria-hidden="true">
       <svg class="floor" width="170" height="26" viewBox="0 0 170 26"><path d="M14 2 H156 L166 16 H4 Z" fill="#c9ccd1" stroke={ink} stroke-width="1.5" stroke-linejoin="round" /><path d="M18 5 H152" stroke="#fff" stroke-width="1.5" opacity="0.6" /></svg>

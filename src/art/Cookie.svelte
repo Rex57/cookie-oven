@@ -58,7 +58,7 @@
   {/each}
 {/snippet}
 
-<div class="cookie" style:width="{size}px" style:height="{size}px" role="img" aria-label={cracked ? `${label}, broken in two: Cookie Oven is paused on this site` : label}>
+<div class="cookie" style:width="{size}px" style:height="{size}px" role="img" aria-label={cracked ? chrome.i18n.getMessage('cookieCracked', label) : label}>
   <svg class="shadow" viewBox="-4 -4 108 108" aria-hidden="true"><ellipse cx="51" cy="98" rx="36" ry="3.5" fill="#190300" opacity="0.12" /></svg>
   <svg bind:this={body} viewBox="-4 -4 108 108" aria-hidden="true" style:visibility={crack || !joined ? 'hidden' : null}>
     <defs>{@render defs()}</defs>

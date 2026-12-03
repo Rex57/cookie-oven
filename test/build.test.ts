@@ -22,6 +22,17 @@ test('the chromium target writes a manifest with the four design limits', () => 
   for (const f of ['background.js', 'content.js']) assert.ok(readFileSync(join(root, 'dist/chromium', f)).length > 0);
 });
 
+test('the build copies _locales; the manifest reads its name, short name and description from it, in English by default (T-1, D8)', () => {
+  const run = build('--target', 'chromium');
+  assert.equal(run.status, 0, run.stderr);
+  const m = JSON.parse(readFileSync(join(root, 'dist/chromium/manifest.json'), 'utf8'));
+  const messages = JSON.parse(readFileSync(join(root, 'dist/chromium/_locales/en/messages.json'), 'utf8'));
+  assert.equal(m.default_locale, 'en');
+  assert.deepEqual([m.name, m.short_name, m.description], ['__MSG_extName__', '__MSG_extShortName__', '__MSG_extDescription__']);
+  assert.equal(messages.extName.message, 'Cookie Oven: cookie consent and cleanup');
+  assert.equal(messages.extShortName.message, 'Cookie Oven');
+});
+
 // The width and height in a PNG's IHDR chunk.
 const pngSize = (file: string) => {
   const b = readFileSync(file);
