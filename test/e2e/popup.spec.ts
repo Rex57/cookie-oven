@@ -394,3 +394,75 @@ test('Help notes do not cover the controls they explain, on the home page with F
   await expect(popup.getByRole('dialog', { name: 'What each control does' }).getByRole('listitem')).toHaveCount(5); // site, pause, back, period, packages
   expect(await helpOverlaps(popup)).toEqual([]);
 });
+
+test('the popup opens with the cookie and both buttons in place: no intro at the first render (N1)', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await expect(popup.getByRole('button', { name: 'Make an order' })).toBeAttached();
+  // every 30 ms for 400 ms: the cookie and both buttons are there, and nothing moves or fades them
+  const frames = await popup.evaluate(async () => {
+    const still = (sel: string) => {
+      const el = document.querySelector(sel);
+      if (!el) return `${sel} missing`;
+      for (let e: Element | null = el; e; e = e.parentElement) if (e.getAnimations().length) return `${sel} animates`;
+      return '';
+    };
+    const out: string[] = [];
+    for (let t = 0; t < 400; t += 30) {
+      out.push(...['[data-help^="Your cookie"]', '.actions button:first-child', '.actions button:last-child'].map(still).filter(Boolean));
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    return out;
+  });
+  expect(frames).toEqual([]);
+});
+
+test('back on My cookie, the name and Finish setup fade in after the packages have gone (N2)', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await popup.getByRole('button', { name: 'Ingredients' }).click();
+  await popup.waitForTimeout(1_500);
+  // each frame while a package still flies out: the caption and Finish setup are not yet shown
+  const seen = await popup.evaluate(async () => {
+    (document.querySelector('.back') as HTMLElement).click();
+    const out: string[] = [];
+    const op = (el: Element | null) => (el ? Math.min(...[el, el.parentElement!].map((e) => +getComputedStyle(e).opacity)) : 0);
+    for (let i = 0; i < 40; i++) {
+      await new Promise(requestAnimationFrame);
+      if (!document.querySelector('.cell')) break;
+      for (const sel of ['h2', '.finish']) if (op(document.querySelector(sel)) > 0.05 && document.querySelector(sel)?.closest('.home')) out.push(`${sel} ${op(document.querySelector(sel)).toFixed(2)}`);
+    }
+    return out;
+  });
+  expect(seen).toEqual([]);
+  await expect(popup.getByRole('heading', { name: 'Ordinary' })).toBeVisible();
+});
+
+// For each Help note: is its centre nearer to its own control than to every other marked control?
+const farNotes = (popup: import('@playwright/test').Page) =>
+  popup.evaluate(() => {
+    const marks = [...document.querySelectorAll('[data-help]')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
+    const notes = [...document.querySelectorAll('[role="dialog"] li')].map((e) => e.getBoundingClientRect());
+    const dist = (x: number, y: number, r: DOMRect) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+    return notes.flatMap((n, i) => {
+      const [x, y] = [n.left + n.width / 2, n.top + n.height / 2];
+      const own = dist(x, y, marks[i]);
+      return marks.flatMap((m, j) => (j !== i && dist(x, y, m) < own ? [`note ${i + 1} is nearer to control ${j + 1}`] : []));
+    });
+  });
+
+test('each Help note sits nearer to its own control than to any other, on the home page and on Ingredients (N3)', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await expect(popup.getByRole('button', { name: 'Finish setup' })).toBeVisible();
+  await popup.waitForTimeout(1_000);
+  await popup.getByRole('button', { name: 'Help: what each control does' }).click();
+  await expect(popup.getByRole('dialog', { name: 'What each control does' }).getByRole('listitem')).toHaveCount(6);
+  expect(await farNotes(popup)).toEqual([]);
+  await popup.keyboard.press('Escape');
+  await popup.getByRole('button', { name: 'Ingredients' }).click();
+  await popup.waitForTimeout(1_500);
+  await popup.getByRole('button', { name: 'Help: what each control does' }).click();
+  await expect(popup.getByRole('dialog', { name: 'What each control does' }).getByRole('listitem')).toHaveCount(5);
+  expect(await farNotes(popup)).toEqual([]);
+});

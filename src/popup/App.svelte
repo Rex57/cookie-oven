@@ -57,8 +57,12 @@
   }
   const pause = () => save(() => setPaused(chrome.storage, site!, !isPaused));
   // The cookie rolls out to the left and the packages come in (prototype roll).
-  const roll = () => ({ duration: 750 * T, css: (t: number) => `transform: translateX(${(t - 1) * 420}px) rotate(${(t - 1) * 360}deg)` });
+  // N1: the intros play only on the way back from Ingredients, not when the popup first shows its page.
+  let back = false;
+  const intro = (ms: number) => (back ? ms * T : 0);
+  const roll = (_: Element, p?: { intro?: boolean }) => ({ duration: p?.intro ? intro(750) : 750 * T, css: (t: number) => `transform: translateX(${(t - 1) * 420}px) rotate(${(t - 1) * 360}deg)` });
   async function home() {
+    back = true;
     page = 'home';
     await tick();
     ingredientsBtn?.focus();
@@ -134,7 +138,7 @@
       {#if page === 'home'}
       <section class="home" inert={modal}>
         <div class="stage">
-          <div data-help="Your cookie. More chips: more cookies allowed." in:roll|global out:roll|global>
+          <div data-help="Your cookie. More chips: more cookies allowed." in:roll|global={{ intro: true }} out:roll|global>
             {#if showCookie}
               <div in:fly={{ y: 130, duration: 700 * T }} out:fade={{ duration: 250 * T }}>
                 <Cookie {seed} {preset} spin cracked={isPaused} size={200} label="{card.name} cookie with {chipsFor(preset)} chips" />
@@ -153,7 +157,7 @@
         </div>
         {#if error}<p role="alert">{error}</p>{/if}
         {#if !setupDone}<button class="finish" out:fade|global={{ duration: 200 * T }} data-help="Finish the setup: pick your first cookie." onclick={finishSetup}>Finish setup</button>{/if}
-        <div class="actions" out:fade|global={{ duration: 200 * T }} in:fade|global={{ duration: 300 * T, delay: 400 * T }}>
+        <div class="actions" out:fade|global={{ duration: 200 * T }} in:fade|global={{ duration: intro(300), delay: intro(400) }}>
           <button class="primary" bind:this={orderBtn} data-help="Pick a new cookie: a new cookie rule for all sites." data-help-pos="above" disabled={stage !== 'idle'} onclick={openPhone}>Make an order</button>
           <button class="secondary" bind:this={ingredientsBtn} data-help="See what Cookie Oven did." data-help-pos="above" disabled={stage !== 'idle' || !counts} onclick={() => (page = 'ingredients')}>Ingredients</button>
         </div>
