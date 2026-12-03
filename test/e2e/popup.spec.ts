@@ -3,6 +3,10 @@ import { test, expect } from './fixtures.ts';
 const stored = (worker: import('@playwright/test').Worker): Promise<Record<string, any>> =>
   worker.evaluate(() => chrome.storage.local.get(['preset', 'paused', 'bake']));
 
+// Waits for every animation that moves this element (its own and its ancestors').
+const settled = (el: import('@playwright/test').Locator) =>
+  el.evaluate((node) => Promise.all(document.getAnimations().filter((a) => (a.effect as KeyframeEffect).target?.contains(node)).map((a) => a.finished)));
+
 test('Make an order, a drag to Plain and the order save Plain, write a new bake seed and show a cookie with 0 chips', async ({ context, worker, server, openPopup }) => {
   await (await context.newPage()).goto(`${server}/blank.html`);
   const popup = await openPopup();
@@ -10,9 +14,9 @@ test('Make an order, a drag to Plain and the order save Plain, write a new bake 
   await popup.getByRole('button', { name: 'Make an order' }).click();
   const phone = popup.getByRole('dialog', { name: 'Order a cookie' });
   const card = phone.getByRole('group', { name: /^Ordinary/ });
-  // the phone flies in: wait until the card stands still before the drag
-  let box = (await card.boundingBox())!;
-  await expect.poll(async () => { const was = box; box = (await card.boundingBox())!; return box.y === was.y; }, { intervals: [100] }).toBe(true);
+  // the phone flies in: the drag starts when its entry has ended (fix FL-1: a box read mid-flight put the press on the backdrop)
+  await settled(phone);
+  const box = (await card.boundingBox())!;
   await popup.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await popup.mouse.down();
   await popup.mouse.move(box.x + box.width / 2 - 100, box.y + box.height / 2, { steps: 5 });
