@@ -30,7 +30,7 @@ export function rng(seed: number) {
 }
 const f = (v: number) => v.toFixed(1);
 // A smooth closed outline through the points (quadratic curves between midpoints).
-export function blob(pts: Point[]) {
+function blob(pts: Point[]) {
   const n = pts.length;
   const mid = (a: Point, b: Point) => `${f((a[0] + b[0]) / 2)} ${f((a[1] + b[1]) / 2)}`;
   let d = 'M' + mid(pts[0], pts[1]);
