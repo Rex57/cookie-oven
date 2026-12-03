@@ -19,9 +19,8 @@
 
   $effect(() => {
     if (!cracked) {
-      crack = undefined;
-      const t = setTimeout(() => (joined = true), 300 * T); // the moment the pieces' join ends
-      return () => clearTimeout(t);
+      crack = undefined; // the pieces slide back; the whole cookie shows again at their outroend
+      return;
     }
     // The angle where the turn stopped, so the crack, the pieces and the crumbs use screen directions.
     const m = new DOMMatrix(getComputedStyle(body!.querySelector('.body')!).transform);
@@ -67,7 +66,7 @@
   </svg>
   {#if crack}
     {#each crack.halves as h, i (i)}
-      <svg class="half" class:moving viewBox="-4 -4 108 108" aria-hidden="true" out:join|global style="--tx:{px(h.dx)};--ty:{px(h.dy)};--rot:{h.rot}deg;animation-delay:{SPLIT * T}ms">
+      <svg class="half" class:moving viewBox="-4 -4 108 108" aria-hidden="true" out:join|global onoutroend={() => (joined = true)} style="--tx:{px(h.dx)};--ty:{px(h.dy)};--rot:{h.rot}deg;animation-delay:{SPLIT * T}ms">
         <defs>
           {@render defs()}
           <clipPath id="h{i}{uid}"><polygon points={h.poly} /></clipPath>

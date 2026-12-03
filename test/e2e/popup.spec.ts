@@ -213,6 +213,7 @@ test('reduced motion: the cookie does not turn, and after pause and resume no an
   expect(await none()).toBe(0);
   await popup.getByRole('button', { name: 'Pause on this site' }).click();
   await expect(popup.locator('.half')).toHaveCount(0);
+  await expect(popup.locator('.cookie > svg:not(.shadow)')).toHaveCSS('visibility', 'visible'); // the whole cookie is back
   expect(await none()).toBe(0);
   await expect.poll(async () => (await stored(worker)).paused).toEqual([]);
 });
@@ -221,7 +222,7 @@ test('without reduced motion the cookie turns', async ({ context, server, openPo
   await (await context.newPage()).goto(`${server}/blank.html`);
   const popup = await openPopup();
   await expect(popup.getByRole('img', { name: 'Ordinary cookie with 5 chips' })).toBeVisible();
-  const names = await popup.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName));
+  const names = await popup.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName ?? ''));
   expect(names.filter((n) => n.endsWith('-spin'))).toHaveLength(1); // svelte scopes the keyframes name
 });
 
@@ -267,4 +268,48 @@ test('the crack line is clipped to the cookie outline (fix F2)', async ({ contex
       return outline ? [outline.getAttribute('d'), /^rotate\(/.test(outline.getAttribute('transform') ?? '')] : null;
     }),
   ).toEqual([await popup.locator('.body > path').first().getAttribute('d'), true]);
+});
+
+// The animated properties on an element and on each ancestor up to main: [tag.class, properties][].
+const moving = (el: import('@playwright/test').Locator) =>
+  el.evaluate((node) => {
+    const out: [string, string[]][] = [];
+    for (let n: Element | null = node; n && n.tagName !== 'MAIN'; n = n.parentElement) {
+      const props = n.getAnimations().flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k).filter((p) => !['offset', 'easing', 'composite', 'computedOffset'].includes(p))));
+      if (props.length) out.push([`${n.tagName.toLowerCase()}.${n.classList[0] ?? ''}`, [...new Set(props)]]);
+    }
+    return out;
+  });
+
+test('Ingredients: only the cookie rolls; the name and the buttons fade (fix F3)', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  const cookie = popup.getByRole('img', { name: 'Ordinary cookie with 5 chips' });
+  await expect(cookie).toBeVisible();
+  await popup.getByRole('button', { name: 'Ingredients' }).click();
+  const [cookieMoves, nameMoves, buttonMoves] = await Promise.all([moving(cookie), moving(popup.getByRole('heading', { name: 'Ordinary' })), moving(popup.getByRole('button', { name: 'Make an order' }))]);
+  expect(cookieMoves.filter(([el]) => el.startsWith('section'))).toEqual([]); // the page itself does not turn
+  expect(cookieMoves.some(([, props]) => props.includes('transform'))).toBe(true);
+  expect(nameMoves.flatMap(([, p]) => p)).toEqual(['opacity']);
+  expect(buttonMoves.flatMap(([, p]) => p)).toEqual(['opacity']);
+});
+
+test('the tray and the new cookie stay above the preset name during the bake (fix F5)', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await popup.getByRole('button', { name: 'Make an order' }).click();
+  await popup.getByRole('button', { name: 'Place order: Ordinary' }).click();
+  // the tray at its end: out, with its transition done (read in the page, frame by frame)
+  const [trayBottom, nameTop] = await popup.evaluate(
+    () =>
+      new Promise<number[]>((resolve) => {
+        const tick = () => {
+          const tray = document.querySelector('[aria-label="The new cookie on the tray"]')?.closest('.tray');
+          if (tray?.classList.contains('out') && !tray.getAnimations().length) resolve([tray.getBoundingClientRect().bottom, document.querySelector('h2')!.getBoundingClientRect().top]);
+          else requestAnimationFrame(tick);
+        };
+        tick();
+      }),
+  );
+  expect(trayBottom).toBeLessThanOrEqual(nameTop);
 });

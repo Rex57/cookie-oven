@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { fly } from 'svelte/transition';
+  import { fade, fly } from 'svelte/transition';
   import Package from '../art/Package.svelte';
   import type { Counts } from '../ledger.ts';
   import { T } from '../ui/motion.ts';
@@ -29,17 +29,17 @@
 </script>
 
 <section class="ing">
-  <div class="head" in:fly={{ x: 320, duration: 450 * T }}>
+  <div class="head" in:fly|global={{ x: 320, duration: 450 * T }} out:fly|global={{ x: 320, duration: 300 * T }}>
     <button class="back display" bind:this={back} data-help="Go back to your cookie." onclick={onback}><span aria-hidden="true">←</span> My cookie</button>
     <div class="tabs" role="tablist" aria-label="Period" data-help="Counts for this site, or for all time.">
       <button role="tab" aria-selected={view === 'site'} disabled={!site} onclick={() => (view = 'site')}>This site</button>
       <button role="tab" aria-selected={view === 'all'} onclick={() => (view = 'all')}>All time</button>
     </div>
   </div>
-  <h2 in:fly={{ x: 320, duration: 450 * T, delay: 60 * T }}>Ingredients</h2>
+  <h2 in:fly|global={{ x: 320, duration: 450 * T, delay: 60 * T }} out:fade|global={{ duration: 150 * T }}>Ingredients</h2>
   <div class="grid" data-help="Each package is one count. Point at a package, or move the focus to it, to see its number.">
     {#each ITEMS as [key, name, what], i (key)}
-      <div class="cell" in:fly={{ x: 340, duration: 500 * T, delay: (180 + i * 90) * T }}>
+      <div class="cell" in:fly|global={{ x: 340, duration: 500 * T, delay: (180 + i * 90) * T }} out:fly|global={{ x: 340, duration: 300 * T }}>
         <button class="pkg" aria-label="{name}: {num(shown[key])} {what}" onmouseenter={() => (tip = key)} onmouseleave={() => (tip = undefined)} onfocus={() => (tip = key)} onblur={() => (tip = undefined)}>
           <Package kind={key} ratio={ratio(shown[key])} />
           <span class="display">{name}</span>

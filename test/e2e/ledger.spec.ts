@@ -185,3 +185,19 @@ test('a tab that leaves 127.0.0.1 for about:blank gets no Flour from a later tra
   await setFbp(server);
   await expect.poll(async () => (await siteCounts()).flour, { intervals: [25] }).toBe(1);
 });
+
+test('the packages fly in, and on My cookie the page leaves with its own motion (fix F4)', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  const pkg = popup.getByRole('button', { name: /^Salt: / });
+  const moves = () => pkg.evaluate((n) => n.parentElement!.getAnimations().length + n.getAnimations().length);
+  await popup.getByRole('button', { name: 'Ingredients' }).click();
+  expect(await moves()).toBeGreaterThan(0);
+  await expect.poll(moves).toBe(0);
+  await popup.getByRole('button', { name: 'My cookie' }).click();
+  // still there, moving out
+  expect(await pkg.count()).toBe(1);
+  expect(await moves()).toBeGreaterThan(0);
+  expect(await popup.getByRole('heading', { name: 'Ingredients' }).evaluate((h) => h.getAnimations().length)).toBeGreaterThan(0);
+  await expect(pkg).toHaveCount(0);
+});

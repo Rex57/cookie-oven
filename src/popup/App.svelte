@@ -117,9 +117,9 @@
     {#if !site}<p id="why" class="why">Cookie Oven does not run on this page.</p>{/if}
     <main>
       {#if page === 'home'}
-      <section class="home" in:roll out:roll>
+      <section class="home">
         <div class="stage">
-          <div data-help="Your cookie. More chips: more cookies allowed.">
+          <div data-help="Your cookie. More chips: more cookies allowed." in:roll|global out:roll|global>
             {#if showCookie}
               <div in:fly={{ y: 130, duration: 700 * T }} out:fade={{ duration: 250 * T }}>
                 <Cookie {seed} {preset} spin cracked={isPaused} size={200} label="{card.name} cookie with {chipsFor(preset)} chips" />
@@ -132,11 +132,13 @@
             </div>
           {/if}
         </div>
-        <h2>{card.name}</h2>
-        <p class="label" class:paused={isPaused}>{isPaused ? 'Paused on this site' : card.label}</p>
+        <div class="caption" out:fade|global={{ duration: 200 * T }}>
+          <h2>{card.name}</h2>
+          <p class="label" class:paused={isPaused}>{isPaused ? 'Paused on this site' : card.label}</p>
+        </div>
         {#if error}<p role="alert">{error}</p>{/if}
-        {#if !setupDone}<button class="finish" data-help="Finish the setup: pick your first cookie." onclick={() => chrome.tabs.create({ url: 'setup.html' })}>Finish setup</button>{/if}
-        <div class="actions">
+        {#if !setupDone}<button class="finish" out:fade|global={{ duration: 200 * T }} data-help="Finish the setup: pick your first cookie." onclick={() => chrome.tabs.create({ url: 'setup.html' })}>Finish setup</button>{/if}
+        <div class="actions" out:fade|global={{ duration: 200 * T }} in:fade|global={{ duration: 300 * T, delay: 400 * T }}>
           <button class="primary" bind:this={orderBtn} data-help="Pick a new cookie: a new cookie rule for all sites." data-help-pos="above" disabled={stage !== 'idle'} onclick={openPhone}>Make an order</button>
           <button class="secondary" bind:this={ingredientsBtn} data-help="See what Cookie Oven did." data-help-pos="above" disabled={stage !== 'idle' || !counts} onclick={() => (page = 'ingredients')}>Ingredients</button>
         </div>
@@ -172,7 +174,7 @@
   .why { margin: 0; padding: 4px 14px; font-size: 12px; color: var(--muted); background: var(--tint); }
   main { position: relative; flex: 1; overflow: hidden; }
   .home { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding-top: 4px; }
-  h2 { margin: 12px 0 0; font-size: 28px; }
+  h2 { margin: 0; font-size: 28px; }
   .label { margin: 2px 0 0; color: var(--muted); }
   .label.paused { color: var(--accent); font-weight: 600; }
   .finish { margin-top: 8px; border: 1px solid var(--accent); background: #fff; color: var(--accent); border-radius: 999px; padding: 5px 14px; font-weight: 600; }
@@ -180,8 +182,9 @@
   .actions button { flex: 1; border: 0; border-radius: 999px; padding: 11px; font-size: 17px; font-family: var(--display); font-style: italic; font-weight: 600; }
   .primary { background: var(--accent); color: #fff; }
   .secondary { background: var(--ink); color: var(--cream); }
-  .stage { position: relative; width: 100%; height: 230px; display: grid; place-items: center; }
-  .ovenwrap { position: absolute; top: 4px; left: 50%; margin-left: -115px; }
+  .stage { position: relative; width: 100%; height: 290px; display: grid; place-items: center; }
+  .ovenwrap { position: absolute; top: 20px; left: 50%; margin-left: -115px; }
+  .caption { text-align: center; }
   .helpbtn:disabled, .actions button:disabled { opacity: 0.5; cursor: default; }
   .backdrop { position: fixed; inset: 0; background: rgba(25, 3, 0, 0.4); }
   .phonewrap { position: fixed; left: 50%; top: 50px; margin-left: -125px; }
