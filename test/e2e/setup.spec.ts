@@ -58,7 +58,9 @@ test('the setup page makes no request outside the extension, uses the bundled fo
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.reload();
   await expect(page.getByRole('group', { name: /^Ordinary/ })).toBeVisible();
-  expect(await page.evaluate(async () => (await document.fonts.ready, document.fonts.check('italic 600 16px "Bodoni Moda"')))).toBe(true);
+  // fix F9: a FontFace of the bundled Bodoni Moda has loaded (document.fonts.check is true even with no such face)
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => [...document.fonts].filter((f) => f.family.replace(/["']/g, '') === 'Bodoni Moda').map((f) => f.status))).toContain('loaded');
   await page.getByRole('button', { name: 'Next card' }).click();
   await expect(page.getByRole('group', { name: /^Plain/ })).toBeVisible();
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
