@@ -19,52 +19,61 @@
       const r = el.getBoundingClientRect();
       return { n: i + 1, text: el.dataset.help!, x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
     });
-  const dist = (x: number, y: number, m: (typeof rects)[number]) => Math.hypot(Math.max(m.x - x, 0, x - m.x - m.w), Math.max(m.y - y, 0, y - m.y - m.h));
+  const dist2 = (x: number, y: number, m: (typeof rects)[number]) => Math.max(m.x - x, 0, x - m.x - m.w) ** 2 + Math.max(m.y - y, 0, y - m.y - m.h) ** 2;
   // fix F6: every marked control (with its ring), "Got it" and each placed note are taken; a note never covers them.
   // N3: a good spot is free and its centre is nearer to the note's own control than to any other; a note takes the good
   // spot nearest its control (the widest note on a tie). The notes with the fewest good spots are placed first.
-  function spots(i: number, height: (w: number) => number, taken: Rect[]) {
+  function spots(i: number, height: (w: number) => number, taken: Rect[], k: number) {
     const m = rects[i], out: { r: Rect; score: number }[] = [];
     for (const w of WIDTHS) {
       const nh = height(w);
-      for (let top = 8; top <= BH - nh - 8; top += 2) {
-        for (let left = 8; left <= BW - w - 8; left += 4) {
-          const r = { left, top, w, h: nh };
-          if (taken.some((t) => hit(r, t))) continue;
+      for (let top = 8; top <= BH - nh - 8; top += 2 * k) {
+        for (let left = 8; left <= BW - w - 8; left += 4 * k) {
+          // plain loops and no allocation until a spot passes: this runs about 75,000 times a note
+          let free = true;
+          for (const t of taken) if (left < t.left + t.w && t.left < left + w && top < t.top + t.h && t.top < top + nh) { free = false; break; }
+          if (!free) continue;
           const [cx, cy] = [left + w / 2, top + nh / 2];
-          const own = dist(cx, cy, m);
-          out.push({ r, score: own + (172 - w) / 8 + (rects.some((o, j) => j !== i && dist(cx, cy, o) <= own) ? 10_000 : 0) });
+          const own = dist2(cx, cy, m);
+          for (let j = 0; j < rects.length; j++) if (j !== i && dist2(cx, cy, rects[j]) <= own) free = false;
+          if (free) out.push({ r: { left, top, w, h: nh }, score: Math.sqrt(own) + (172 - w) / 8 });
         }
       }
     }
     return out;
   }
-  function place(height: (i: number, w: number) => number) {
+  // k widens the grid: the first frame, which the measured pass replaces at once, needs only a rough place
+  function place(height: (i: number, w: number) => number, k = 1) {
     const fixed: Rect[] = [...rects.map((m) => ({ left: m.x - 6, top: m.y - 6, w: m.w + 12, h: m.h + 12 })), { left: BW - 90, top: 4, w: 86, h: 36 }];
-    const good = rects.map((_, i) => spots(i, (w) => height(i, w), fixed).filter((s) => s.score < 10_000).length);
-    let order = rects.map((_, i) => i).sort((a, b) => good[a] - good[b]);
-    // a note left with no good spot goes first in the next try; the try with the fewest such notes wins
-    let keep: { placed: Rect[]; bad: number } | undefined;
-    for (let tries = 0; tries <= rects.length; tries++) {
-      const taken = [...fixed];
-      const bad: number[] = [];
-      const placed: Rect[] = [];
-      for (const i of order) {
-        const best = spots(i, (w) => height(i, w), taken).sort((a, b) => a.score - b.score)[0];
-        if (!best || best.score >= 10_000) bad.push(i);
-        placed[i] = best?.r ?? { left: 8, top: 8, w: WIDTHS[0], h: height(i, WIDTHS[0]) };
-        taken.push(placed[i]);
+    // the good spots of each note, best first, found once; the search skips those that hit a note already placed
+    const good = rects.map((_, i) => spots(i, (w) => height(i, w), fixed, k).sort((a, b) => a.score - b.score));
+    const order = rects.map((_, i) => i).sort((a, b) => good[a].length - good[b].length);
+    // depth-first: each note tries its best few free spots in turn, so one note's pick never leaves another with none;
+    // when no full layout is found within the budget, the deepest partial one wins and the rest sit at the corner
+    let best: Rect[] = [], budget = 20_000;
+    const placed: Rect[] = [];
+    const dfs = (k: number): boolean => {
+      if (placed.length > best.length) best = [...placed];
+      if (k === order.length) return true;
+      let tried = 0;
+      for (const s of good[order[k]]) {
+        if (tried >= 12 || budget <= 0) break;
+        if (placed.some((t) => hit(s.r, t))) continue;
+        tried++;
+        budget--;
+        placed.push(s.r);
+        if (dfs(k + 1)) return true;
+        placed.pop();
       }
-      if (!keep || bad.length < keep.bad) keep = { placed, bad: bad.length };
-      const next = bad.find((i) => order.indexOf(i) > 0);
-      if (next === undefined) break;
-      order = [next, ...order.filter((i) => i !== next)];
-    }
-    const placed = keep!.placed;
-    return rects.map((m, i) => ({ ...m, left: placed[i].left, top: placed[i].top, nw: placed[i].w }));
+      return false;
+    };
+    dfs(0);
+    const out: Rect[] = [];
+    order.forEach((i, n) => (out[i] = best[n] ?? { left: 8, top: 8, w: WIDTHS[0], h: height(i, WIDTHS[0]) }));
+    return rects.map((m, i) => ({ ...m, left: out[i].left, top: out[i].top, nw: out[i].w }));
   }
   let notes = $state<HTMLElement[]>([]);
-  let marks = $state(place((i, w) => est(rects[i].text, w)));
+  let marks = $state(place((i, w) => est(rects[i].text, w), 4));
   // Placed again once, with each note's height measured at each width.
   $effect(() => {
     const hs = untrack(() =>
