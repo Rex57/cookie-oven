@@ -187,6 +187,7 @@
   h1 { font-size: 20px; margin: 0; }
   .helpbtn { margin-left: auto; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-family: var(--display); font-style: italic; font-weight: 600; font-size: 17px; line-height: 1; }
   .site { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 14px; font-size: 12px; background: var(--tint); }
+  .site span { padding-left: 10px; } /* F3: the Help badge (20 px, 10 px out from the corner) clears the site name */
   .pause { border: 1px solid var(--ink); background: transparent; border-radius: 999px; padding: 3px 11px; font-size: 12px; }
   .pause[aria-pressed='true'] { background: var(--ink); color: var(--cream); }
   .pause:disabled { opacity: 0.5; cursor: default; }

@@ -87,7 +87,7 @@ test('store images', async ({ context, worker, server, openPopup, setupPage }) =
   await frame('1-setup', await setupPage.screenshot(), 'Pick one cookie for every site.');
 
   const page = await context.newPage();
-  await page.goto(`${server}/blank.html`);
+  await page.goto(`http://www.example.com:${new URL(server).port}/blank.html`); // F3: a real-looking site, served by the fixture server
   await worker.evaluate(() => chrome.storage.local.set({ setupDone: true, totals: { flour: 214, sugar: 187, chocochips: 1032, butter: 644, eggs: 23, salt: 2410 } }));
   const popup = await openPopup();
   await popup.setViewportSize({ width: 380, height: 560 });
@@ -108,6 +108,15 @@ test('store images', async ({ context, worker, server, openPopup, setupPage }) =
   await popup.waitForTimeout(1_200);
   await popup.getByRole('button', { name: 'Help: what each control does' }).click();
   await popup.waitForTimeout(500);
+  // F3: the popup shows example.com, and no Help badge covers it
+  const name = await popup.locator('.site span').evaluate((s) => {
+    const r = document.createRange();
+    r.selectNodeContents(s);
+    const t = r.getBoundingClientRect();
+    const hit = [...document.querySelectorAll('.badge')].map((b) => b.getBoundingClientRect()).filter((b) => b.left < t.right && t.left < b.right && b.top < t.bottom && t.top < b.bottom);
+    return { text: s.textContent, covered: hit.length };
+  });
+  expect(name).toEqual({ text: 'example.com', covered: 0 });
   await frame('5-help', await popup.screenshot(), 'Every control explains itself.');
 
   copyFileSync(join(dist, 'icons/icon-128.png'), join(dir, 'icon-128.png'));
