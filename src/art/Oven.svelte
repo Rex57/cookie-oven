@@ -32,7 +32,11 @@
   </svg>
   <div class="tray" class:out={trayOut}>
     <div class="on"><Cookie {seed} {preset} size={84} label="The new cookie on the tray" /></div>
-    <svg width="160" height="14" viewBox="0 0 160 14" aria-hidden="true"><rect x="1" y="1" width="158" height="10" rx="4" fill="#c9ccd1" stroke={ink} stroke-width="1.5" /><rect x="6" y="3" width="148" height="2" rx="1" fill="#fff" opacity="0.6" /></svg>
+    <!-- A3: a flat baking tray with a rim: the floor lies behind the cookie, the front rim in front of its bottom edge -->
+    <div class="pan" aria-hidden="true">
+      <svg class="floor" width="170" height="26" viewBox="0 0 170 26"><path d="M14 2 H156 L166 16 H4 Z" fill="#c9ccd1" stroke={ink} stroke-width="1.5" stroke-linejoin="round" /><path d="M18 5 H152" stroke="#fff" stroke-width="1.5" opacity="0.6" /></svg>
+      <svg class="rim" width="170" height="26" viewBox="0 0 170 26"><rect x="1" y="13" width="168" height="11" rx="3" fill="#aeb3ba" stroke={ink} stroke-width="1.5" /><rect x="6" y="15.5" width="158" height="2" rx="1" fill="#fff" opacity="0.6" /></svg>
+    </div>
   </div>
   <svg class="door" class:open width="186" height="114" viewBox="0 0 186 114" aria-hidden="true">
     <defs><linearGradient id="glass-{uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a4a" stop-opacity="0.45" /><stop offset="1" stop-color="#5a1c06" stop-opacity="0.5" /></linearGradient></defs>
@@ -47,9 +51,13 @@
   .oven { position: relative; width: 230px; height: 200px; perspective: 600px; }
   .base { position: absolute; inset: 0; }
   .clock { font: 600 11px/1 system-ui, sans-serif; fill: #ffb347; text-anchor: middle; }
-  .tray { position: absolute; left: 35px; top: 70px; width: 160px; display: flex; flex-direction: column; align-items: center; transform: scale(0.65); opacity: 0; transition: transform 0.9s cubic-bezier(0.2, 1.25, 0.4, 1), opacity 0.2s; z-index: 1; }
+  .tray { position: absolute; left: 30px; top: 70px; width: 170px; display: flex; flex-direction: column; align-items: center; transform: scale(0.65); opacity: 0; transition: transform 0.9s cubic-bezier(0.2, 1.25, 0.4, 1), opacity 0.2s; z-index: 1; }
   .tray.out { transform: translateY(95px); opacity: 1; z-index: 3; }
-  .on { margin-bottom: -12px; }
+  .on { position: relative; z-index: 1; margin-bottom: -28px; } /* the cookie's bottom edge lands on the tray floor, behind the rim */
+  .pan { position: relative; width: 170px; height: 26px; }
+  .pan svg { position: absolute; inset: 0; }
+  .floor { z-index: 0; }
+  .rim { z-index: 2; }
   .door { position: absolute; left: 22px; top: 62px; transform-origin: bottom center; transition: transform 0.7s ease-in-out; z-index: 2; overflow: visible; }
   .door.open { transform: rotateX(-125deg); } /* A2: the door turns down past flat on its hinge, so it shows below the front */
 </style>

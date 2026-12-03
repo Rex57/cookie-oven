@@ -32,7 +32,7 @@ const trayOut = (popup: import('@playwright/test').Page) =>
           const tray = oven?.querySelector('.tray.out');
           if (tray && !document.getAnimations().length) {
             const box = (s: string) => oven!.querySelector(s)!.getBoundingClientRect();
-            resolve({ front: box('svg.base'), door: box('svg.door'), pan: box('.tray svg:not(.cookie svg)'), cookie: box('.tray .cookie .body'), name: document.querySelector('h2')!.getBoundingClientRect() });
+            resolve({ front: box('svg.base'), door: box('svg.door'), pan: box('.tray .pan'), cookie: box('.tray .cookie .body'), name: document.querySelector('h2')!.getBoundingClientRect() });
           } else requestAnimationFrame(tick);
         };
         tick();
