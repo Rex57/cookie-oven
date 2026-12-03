@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import list from '../vendor/open-cookie-database.json' with { type: 'json' };
 import sorted from '../vendor/sorted-names.json' with { type: 'json' };
 import { buildCookieTable, classify, riskyNames } from '../src/classifier.ts';
@@ -7,9 +8,13 @@ import { buildCookieTable, classify, riskyNames } from '../src/classifier.ts';
 const table = buildCookieTable(list);
 const entries = Object.values(list).flat();
 
+// N1: the counts hold only at the commit they were counted; after a bump they are skipped (the class tests and the bump
+// check below run at every commit).
+const COUNTED = '7786335566460016f07a50705a92fc781c976f6f';
+const counted = readFileSync(new URL('../NOTICE', import.meta.url), 'utf8').includes(`at commit ${COUNTED} `);
 // The controller's count at 7786335 (decisions.md), less D12's 20 plain words (17 exact, 3 prefixes; 17 move to the host rules,
 // lantern, CAID and visitor_id have no host); progress.md names each difference.
-test('the cookie table built from the vendored list holds the counted rules', () => {
+test('the cookie table built from the vendored list holds the counted rules', { skip: counted ? false : `the counts were taken at the list's commit ${COUNTED}; NOTICE names another commit` }, () => {
   assert.equal(Object.keys(table.exact).filter((n) => n !== '_ga').length, 941); // less D13's 11 opt-out names
   assert.equal(table.exact._ga, 'analytics');
   assert.equal(table.prefixes.length, 115);
