@@ -2,8 +2,10 @@ import { test } from 'node:test';
 import { chromium } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import pkg from '../package.json' with { type: 'json' };
 
 const root = join(import.meta.dirname, '..');
 const build = (...args: string[]) => spawnSync(process.execPath, ['scripts/build.ts', ...args], { cwd: root, encoding: 'utf8' });
@@ -20,6 +22,17 @@ test('the chromium target writes a manifest with the four design limits', () => 
   assert.equal(m.externally_connectable, undefined);
   assert.equal(m.content_security_policy, undefined);
   for (const f of ['background.js', 'content.js']) assert.ok(readFileSync(join(root, 'dist/chromium', f)).length > 0);
+});
+
+test('the build copies _locales; the manifest reads its name, short name and description from it, in English by default (T-1, D8)', () => {
+  const run = build('--target', 'chromium');
+  assert.equal(run.status, 0, run.stderr);
+  const m = JSON.parse(readFileSync(join(root, 'dist/chromium/manifest.json'), 'utf8'));
+  const messages = JSON.parse(readFileSync(join(root, 'dist/chromium/_locales/en/messages.json'), 'utf8'));
+  assert.equal(m.default_locale, 'en');
+  assert.deepEqual([m.name, m.short_name, m.description], ['__MSG_extName__', '__MSG_extShortName__', '__MSG_extDescription__']);
+  assert.equal(messages.extName.message, 'Cookie Oven: cookie consent and cleanup');
+  assert.equal(messages.extShortName.message, 'Cookie Oven');
 });
 
 // The width and height in a PNG's IHDR chunk.
@@ -112,4 +125,73 @@ test('the 16 and 32 px icons are the simple oven: a bold dark outline and one wi
   } finally {
     await browser.close();
   }
+});
+
+test('dist/chromium/privacy.html is byte-equal to docs/privacy.html and names each permission and host permission (T-3, D2)', () => {
+  const run = build('--target', 'chromium');
+  assert.equal(run.status, 0, run.stderr);
+  const page = readFileSync(join(root, 'dist/chromium/privacy.html'));
+  assert.ok(page.equals(readFileSync(join(root, 'docs/privacy.html'))));
+  const m = JSON.parse(readFileSync(join(root, 'dist/chromium/manifest.json'), 'utf8'));
+  const text = page.toString('utf8');
+  assert.deepEqual([...m.permissions, ...m.host_permissions].filter((p: string) => !text.includes(`<code>${p}</code>`)), []);
+});
+
+// T-2: the release package (D7, D10, D11).
+const zipFile = join(root, 'dist/cookie-oven-chromium-1.0.0.zip');
+const unzip = (...args: string[]) => spawnSync('unzip', args, { encoding: 'utf8' }).stdout;
+
+test('the release build writes dist/cookie-oven-chromium-1.0.0.zip: the manifest at its root with version 1.0.0 as in package.json, the notices, LICENSE and _locales, and no source map', () => {
+  const run = build('--target', 'chromium');
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(pkg.version, '1.0.0');
+  const names = unzip('-Z1', zipFile).trim().split('\n');
+  for (const f of ['manifest.json', 'NOTICE.txt', 'LICENSE', '_locales/en/messages.json', 'background.js', 'popup.html']) assert.ok(names.includes(f), `${f} not in the zip: ${names}`);
+  assert.deepEqual(names.filter((f) => f.endsWith('.map')), []);
+  assert.equal(JSON.parse(unzip('-p', zipFile, 'manifest.json')).version, '1.0.0');
+});
+
+test('the notices file holds the license text of each npm package with code in the bundle (esbuild metafile), the font and the vendored list', () => {
+  const run = build('--target', 'chromium');
+  assert.equal(run.status, 0, run.stderr);
+  const notices = readFileSync(join(root, 'dist/chromium/NOTICE.txt'), 'utf8');
+  const meta = JSON.parse(readFileSync(join(root, 'dist/chromium.meta.json'), 'utf8'));
+  // each package folder under node_modules that an input of the bundle comes from
+  const dirs = [...new Set(Object.keys(meta.inputs).map((f: string) => f.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//)?.[1]).filter((d): d is string => !!d))];
+  const names = dirs.map((d) => d.split('node_modules/').at(-1)!);
+  for (const p of ['@duckduckgo/autoconsent', 'tldts', 'svelte', '@fontsource/bodoni-moda']) assert.ok(names.includes(p), `${p} is not in the metafile: ${names}`);
+  const text = (d: string) => readFileSync(join(root, d, readdirSync(join(root, d)).find((f) => /^licen[cs]e/i.test(f))!), 'utf8').trim();
+  assert.deepEqual(names.filter((p, i) => !notices.includes(text(dirs[i]))), []);
+  assert.match(notices, /SIL Open Font License, Version 1\.1/);
+  assert.ok(notices.includes(readFileSync(join(root, 'vendor/open-cookie-database.LICENSE'), 'utf8').trim()), 'the Open Cookie Database license');
+  assert.match(notices, /Open Cookie Database[\s\S]*commit [0-9a-f]{40}/);
+  assert.ok(notices.includes(readFileSync(join(root, 'LICENSE'), 'utf8').trim()), 'Cookie Oven LICENSE');
+});
+
+test('the release background.js holds none of the log lines that a --dev build holds', () => {
+  const dev = build('--target', 'chromium', '--dev');
+  assert.equal(dev.status, 0, dev.stderr);
+  const lines = [...ownCode(readFileSync(join(root, 'dist/chromium/background.js'), 'utf8')).matchAll(/console\.log\([^\n]*/g)].map((m) => m[0]);
+  assert.ok(lines.length >= 5, `only ${lines.length} dev log lines found`);
+  const run = build('--target', 'chromium');
+  assert.equal(run.status, 0, run.stderr);
+  const release = readFileSync(join(root, 'dist/chromium/background.js'), 'utf8');
+  assert.deepEqual(lines.filter((l) => release.includes(l)), []);
+  assert.doesNotMatch(release, /Cookie Oven: /);
+});
+
+test('with no zip command on PATH the build exits non-zero and its message names zip', () => {
+  // The failed build removes the old zip: keep a copy and put it back, so the test leaves dist/ as it found it.
+  const had = existsSync(zipFile);
+  const kept = join(mkdtempSync(join(tmpdir(), 'cookie-oven-zip-')), 'kept.zip');
+  if (had) copyFileSync(zipFile, kept);
+  try {
+    const run = spawnSync(process.execPath, ['scripts/build.ts', '--target', 'chromium'], { cwd: root, encoding: 'utf8', env: { PATH: '/nonexistent' } });
+    assert.notEqual(run.status, 0);
+    assert.match(run.stderr, /zip command/);
+    assert.equal(existsSync(zipFile), false);
+  } finally {
+    if (had) copyFileSync(kept, zipFile);
+  }
+  assert.equal(existsSync(zipFile), had);
 });

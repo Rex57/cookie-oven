@@ -14,25 +14,28 @@
       await finishSetup(chrome.storage, preset!);
       done = true;
     } catch (e) {
-      error = `Not saved: ${(e as Error).message}`;
+      error = chrome.i18n.getMessage('notSaved', (e as Error).message);
     }
   }
 </script>
 
 <main>
-  <h1>Cookie Oven</h1>
-  <p>Pick one cookie for every site. Swipe the card, or use the arrow keys.</p>
+  <h1>{chrome.i18n.getMessage('extShortName')}</h1>
+  <p>{chrome.i18n.getMessage('setupIntro')}</p>
   {#if preset}
     <Cards bind:preset />
-    <button class="start display" onclick={start}>Start baking</button>
+    <button class="start display" onclick={start}>{chrome.i18n.getMessage('startBaking')}</button>
   {/if}
-  {#if done}<p role="status">Your oven is on. You can close this tab, and change the cookie later from the toolbar.</p>{/if}
+  {#if done}<p role="status">{chrome.i18n.getMessage('setupDone')}</p>{/if}
   {#if error}<p role="alert">{error}</p>{/if}
+  <p class="privacy"><a href="privacy.html" target="_blank">{chrome.i18n.getMessage('privacy')}</a></p>
 </main>
 
 <style>
   main { max-width: 380px; margin: 40px auto; padding: 0 16px; }
   h1 { font-size: 34px; margin: 0 0 4px; text-align: center; }
   main > p { text-align: center; color: var(--muted); }
+  .privacy { font-size: 12px; }
+  .privacy a { color: var(--muted); }
   .start { display: block; width: 100%; border: 0; border-radius: 999px; padding: 12px; background: var(--accent); color: #fff; font-size: 20px; }
 </style>

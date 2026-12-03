@@ -1,8 +1,31 @@
 import { chromium } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import pkg from '../../package.json' with { type: 'json' };
 import { dist, test, expect } from './fixtures.ts';
+
+test('chrome://extensions shows the name from _locales (T-1, D8)', async ({ context, worker }) => {
+  const page = await context.newPage();
+  await page.goto('chrome://extensions');
+  await expect(page.getByText('Cookie Oven: cookie consent and cleanup', { exact: true })).toBeVisible();
+});
+
+test('the release zip, unpacked into a new folder, loads as an extension: the service worker starts and the popup shows the cookie (T-2, D11)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cookie-oven-zip-'));
+  execFileSync('unzip', ['-q', join(dist, '..', `cookie-oven-chromium-${pkg.version}.zip`), '-d', dir]);
+  const context = await chromium.launchPersistentContext('', { channel: 'chromium', args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`] });
+  try {
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+    expect(await worker.evaluate(() => chrome.runtime.getManifest().version)).toBe('1.0.0');
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${new URL(worker.url()).host}/popup.html`);
+    await expect(popup.getByRole('img', { name: 'Ordinary cookie with 5 chips' })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
 
 test('cookies held before the install stay until Start baking; after Plain and Start baking, _fbp, _ga and OptanonConsent are gone within 10 s, an unknown cookie stays (run 4, D2)', async ({ server }) => {
   const profile = mkdtempSync(join(tmpdir(), 'cookie-oven-profile-'));

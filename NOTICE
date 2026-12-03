@@ -1,3 +1,14 @@
+Cookie Oven is released under the MIT License (LICENSE). The release package holds NOTICE.txt with
+the full license text of each part below.
+
 Cookie Oven includes the Open Cookie Database (vendor/open-cookie-database.json),
 https://github.com/jkwakman/Open-Cookie-Database at commit 7786335566460016f07a50705a92fc781c976f6f (2026-11-06),
 licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+(vendor/open-cookie-database.LICENSE).
+
+Its bundle includes:
+- @duckduckgo/autoconsent, Mozilla Public License 2.0 (MPL-2.0), https://github.com/duckduckgo/autoconsent
+- tldts and tldts-core, MIT License, https://github.com/remusao/tldts
+- svelte (its runtime) and its packages clsx and esm-env, MIT License, https://github.com/sveltejs/svelte
+- the Bodoni Moda font (@fontsource/bodoni-moda), SIL Open Font License 1.1 (OFL-1.1),
+  https://github.com/indestructible-type/Bodoni

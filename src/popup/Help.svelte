@@ -17,7 +17,11 @@
     .filter((el) => el.getClientRects().length)
     .map((el, i) => {
       const r = el.getBoundingClientRect();
-      return { n: i + 1, text: el.dataset.help!, x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
+      const [x, y, w, h] = [r.left - box.left, r.top - box.top, r.width, r.height];
+      // the badge sits at the control's top-left corner; data-help-badge="end" puts it after the control (F7: the site
+      // name's text starts at its box edge, so a corner badge would cover it)
+      const end = el.dataset.helpBadge === 'end';
+      return { n: i + 1, text: el.dataset.help!, x, y, w, h, end, badge: end ? { left: x + w + 6, top: y + h / 2 - 10 } : { left: Math.max(x - 10, 2), top: Math.max(y - 10, 2) } };
     });
   const dist2 = (x: number, y: number, m: (typeof rects)[number]) => Math.max(m.x - x, 0, x - m.x - m.w) ** 2 + Math.max(m.y - y, 0, y - m.y - m.h) ** 2;
   // fix F6: every marked control (with its ring), "Got it" and each placed note are taken; a note never covers them.
@@ -44,7 +48,7 @@
   }
   // k widens the grid: the first frame, which the measured pass replaces at once, needs only a rough place
   function place(height: (i: number, w: number) => number, k = 1) {
-    const fixed: Rect[] = [...rects.map((m) => ({ left: m.x - 6, top: m.y - 6, w: m.w + 12, h: m.h + 12 })), { left: BW - 90, top: 4, w: 86, h: 36 }];
+    const fixed: Rect[] = [...rects.map((m) => ({ left: m.x - 6, top: m.y - 6, w: m.w + 12, h: m.h + 12 })), ...rects.filter((m) => m.end).map((m) => ({ ...m.badge, w: 20, h: 20 })), { left: BW - 160, top: 4, w: 156, h: 36 }]; // "Privacy" and "Got it"
     // the good spots of each note, best first, found once; the search skips those that hit a note already placed
     const good = rects.map((_, i) => spots(i, (w) => height(i, w), fixed, k).sort((a, b) => a.score - b.score));
     const order = rects.map((_, i) => i).sort((a, b) => good[a].length - good[b].length);
@@ -93,17 +97,18 @@
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onclose()} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<div class="help" role="dialog" aria-modal="true" aria-label="What each control does" tabindex="-1" use:trap onclick={onclose} transition:fade={{ duration: 180 * T }}>
+<div class="help" role="dialog" aria-modal="true" aria-label={chrome.i18n.getMessage('helpDialog')} tabindex="-1" use:trap onclick={onclose} transition:fade={{ duration: 180 * T }}>
   <svg class="dim" width={BW} height={BH} aria-hidden="true">
     <defs><mask id="holes"><rect width={BW} height={BH} fill="#fff" />{#each marks as m (m.n)}<rect x={m.x - 4} y={m.y - 4} width={m.w + 8} height={m.h + 8} rx="12" fill="#000" />{/each}</mask></defs>
     <rect width={BW} height={BH} fill="rgba(25,3,0,.62)" mask="url(#holes)" />
     {#each marks as m (m.n)}<rect class="ring" x={m.x - 4} y={m.y - 4} width={m.w + 8} height={m.h + 8} rx="12" />{/each}
   </svg>
-  {#each marks as m (m.n)}<span class="badge" style:left="{Math.max(m.x - 10, 2)}px" style:top="{Math.max(m.y - 10, 2)}px" aria-hidden="true">{m.n}</span>{/each}
+  {#each marks as m (m.n)}<span class="badge" style:left="{m.badge.left}px" style:top="{m.badge.top}px" aria-hidden="true">{m.n}</span>{/each}
   <ol>
     {#each marks as m (m.n)}<li class="note" bind:this={notes[m.n - 1]} style:left="{m.left}px" style:top="{m.top}px" style:width="{m.nw}px"><b aria-hidden="true">{m.n}</b> {m.text}</li>{/each}
   </ol>
-  <button class="close" bind:this={closeBtn} onclick={onclose}>Got it</button>
+  <a class="privacy" href="privacy.html" target="_blank">{chrome.i18n.getMessage('privacy')}</a>
+  <button class="close" bind:this={closeBtn} onclick={onclose}>{chrome.i18n.getMessage('gotIt')}</button>
 </div>
 
 <style>
@@ -114,5 +119,6 @@
   ol { margin: 0; padding: 0; list-style: none; }
   .note { position: absolute; box-sizing: border-box; background: #fff; color: var(--ink); border-radius: 10px; padding: 5px 8px; font-size: 11px; line-height: 14px; box-shadow: 0 6px 16px rgba(25, 3, 0, 0.25); }
   .note b { color: var(--accent); margin-right: 2px; }
+  .privacy { position: absolute; top: 13px; right: 96px; color: #fff; font-size: 12px; }
   .close { position: absolute; top: 9px; right: 10px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; padding: 5px 14px; font-weight: 700; }
 </style>

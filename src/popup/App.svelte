@@ -36,7 +36,7 @@
   const modal = $derived(stage === 'phone' || help); // the phone or Help is open: the rest of the popup is inert (fix F11)
   const isPaused = $derived(!!site && paused.includes(site));
   const card = $derived(PRESETS.find((p) => p.id === preset?.kind)!);
-  const choiceName = $derived(PRESETS.find((p) => p.id === choice?.kind)?.name);
+  const choiceName = $derived(chrome.i18n.getMessage(PRESETS.find((p) => p.id === choice?.kind)?.name ?? ''));
   const showCookie = $derived(stage === 'idle' || stage === 'phone' || stage === 'serve');
   const baking = $derived(stage === 'oven' || stage === 'open' || stage === 'tray');
 
@@ -51,7 +51,7 @@
     try {
       await write();
     } catch (e) {
-      error = `Not saved: ${(e as Error).message}`;
+      error = chrome.i18n.getMessage('notSaved', (e as Error).message);
     }
     ({ preset, paused } = await readSettings(chrome.storage));
   }
@@ -97,7 +97,7 @@
     try {
       await placeOrder(chrome.storage, next.preset, next.seed);
     } catch (e) {
-      error = `Your order was not saved: ${(e as Error).message}`;
+      error = chrome.i18n.getMessage('orderNotSaved', (e as Error).message);
       closePhone();
       return;
     }
@@ -125,23 +125,23 @@
 <div class="popup" bind:this={popupEl}>
   <header inert={modal}>
     <img src="icons/icon-32.png" width="26" height="26" alt="" />
-    <h1>Cookie Oven</h1>
-    <button class="helpbtn" bind:this={helpBtn} disabled={stage !== 'idle'} aria-label="Help: what each control does" aria-expanded={help} onclick={() => (help = true)}>?</button>
+    <h1>{chrome.i18n.getMessage('extShortName')}</h1>
+    <button class="helpbtn" bind:this={helpBtn} disabled={stage !== 'idle'} aria-label={chrome.i18n.getMessage('helpButton')} aria-expanded={help} onclick={() => (help = true)}>?</button>
   </header>
   {#if preset}
     <div class="site" inert={modal}>
-      <span data-help="The site in this tab.">{site ?? 'Not a web page'}</span>
-      <button class="pause" aria-pressed={isPaused} disabled={!site} aria-describedby={site ? undefined : 'why'} data-help="Turn Cookie Oven off on this site only. The cookie cracks." onclick={pause}>Pause on this site</button>
+      <span data-help={chrome.i18n.getMessage('siteHelp')} data-help-badge="end">{site ?? chrome.i18n.getMessage('notAWebPage')}</span>
+      <button class="pause" aria-pressed={isPaused} disabled={!site} aria-describedby={site ? undefined : 'why'} data-help={chrome.i18n.getMessage('pauseHelp')} onclick={pause}>{chrome.i18n.getMessage('pause')}</button>
     </div>
-    {#if !site}<p id="why" class="why" inert={modal}>Cookie Oven does not run on this page.</p>{/if}
+    {#if !site}<p id="why" class="why" inert={modal}>{chrome.i18n.getMessage('notRunHere')}</p>{/if}
     <main>
       {#if page === 'home'}
       <section class="home" inert={modal}>
         <div class="stage">
-          <div data-help="Your cookie. More chips: more cookies allowed." in:roll|global={{ intro: true }} out:roll|global>
+          <div data-help={chrome.i18n.getMessage('cookieHelp')} in:roll|global={{ intro: true }} out:roll|global>
             {#if showCookie}
               <div in:fly={{ y: 130, duration: 700 * T }} out:fade={{ duration: 250 * T }}>
-                <Cookie {seed} {preset} spin cracked={isPaused} size={200} label="{card.name} cookie with {chipsFor(preset)} chips" />
+                <Cookie {seed} {preset} spin cracked={isPaused} size={200} label={chrome.i18n.getMessage('cookieWithChips', [chrome.i18n.getMessage(card.name), String(chipsFor(preset))])} />
               </div>
             {/if}
           </div>
@@ -152,14 +152,14 @@
           {/if}
         </div>
         <div class="caption" out:fade|global={{ duration: 200 * T }} in:fade|global={{ duration: intro(300), delay: intro(400) }}>
-          <h2>{card.name}</h2>
-          <p class="label" class:paused={isPaused}>{isPaused ? 'Paused on this site' : card.label}</p>
+          <h2>{chrome.i18n.getMessage(card.name)}</h2>
+          <p class="label" class:paused={isPaused}>{isPaused ? chrome.i18n.getMessage('pausedHere') : chrome.i18n.getMessage(card.label)}</p>
         </div>
         {#if error}<p role="alert">{error}</p>{/if}
-        {#if !setupDone}<button class="finish" out:fade|global={{ duration: 200 * T }} in:fade|global={{ duration: intro(300), delay: intro(400) }} data-help="Finish the setup: pick your first cookie." onclick={finishSetup}>Finish setup</button>{/if}
+        {#if !setupDone}<button class="finish" out:fade|global={{ duration: 200 * T }} in:fade|global={{ duration: intro(300), delay: intro(400) }} data-help={chrome.i18n.getMessage('finishHelp')} onclick={finishSetup}>{chrome.i18n.getMessage('finishSetup')}</button>{/if}
         <div class="actions" out:fade|global={{ duration: 200 * T }} in:fade|global={{ duration: intro(300), delay: intro(400) }}>
-          <button class="primary" bind:this={orderBtn} data-help="Pick a new cookie: a new cookie rule for all sites." data-help-pos="above" disabled={stage !== 'idle'} onclick={openPhone}>Make an order</button>
-          <button class="secondary" bind:this={ingredientsBtn} data-help="See what Cookie Oven did." data-help-pos="above" disabled={stage !== 'idle' || !counts} onclick={() => (page = 'ingredients')}>Ingredients</button>
+          <button class="primary" bind:this={orderBtn} data-help={chrome.i18n.getMessage('orderHelp')} data-help-pos="above" disabled={stage !== 'idle'} onclick={openPhone}>{chrome.i18n.getMessage('makeOrder')}</button>
+          <button class="secondary" bind:this={ingredientsBtn} data-help={chrome.i18n.getMessage('ingredientsHelp')} data-help-pos="above" disabled={stage !== 'idle' || !counts} onclick={() => (page = 'ingredients')}>{chrome.i18n.getMessage('ingredients')}</button>
         </div>
       </section>
       {:else if counts}
@@ -169,10 +169,10 @@
         <div class="backdrop" role="presentation" onclick={closePhone} transition:fade={{ duration: 200 * T }}></div>
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div class="phonewrap" bind:this={phoneEl} use:trap onkeydown={(e) => e.key === 'Escape' && closePhone()} in:fly={{ y: 560, duration: 500 * T }} out:fly={{ y: 560, duration: 400 * T }}>
-          <Phone label="Order a cookie">
-            <div class="appbar"><b class="display">Order</b><button class="x" aria-label="Close" onclick={closePhone}>✕</button></div>
+          <Phone label={chrome.i18n.getMessage('orderPhone')}>
+            <div class="appbar"><b class="display">{chrome.i18n.getMessage('order')}</b><button class="x" aria-label={chrome.i18n.getMessage('close')} onclick={closePhone}>✕</button></div>
             <div class="body"><Cards bind:preset={choice} /></div>
-            <button class="orderbtn display" disabled={busy} onclick={order}>Place order: {choiceName}</button>
+            <button class="orderbtn display" disabled={busy} onclick={order}>{chrome.i18n.getMessage('placeOrder', choiceName)}</button>
           </Phone>
         </div>
       {/if}

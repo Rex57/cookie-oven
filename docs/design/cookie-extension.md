@@ -107,7 +107,7 @@ The Open Cookie Database JSON is vendored in the repo and the build reads it fro
 - **Message checks:** the background accepts consent messages only from its own content script (`sender.id === chrome.runtime.id` and a `sender.tab`).
 - **No remote code or data:** Svelte compiles to plain JavaScript with no `eval`; the default MV3 content security policy stays; rules and the cookie table ship in the package.
 - **Wrong deletes:** the classifier never returns a delete class for a needed, consent-tool or unknown cookie, nor for any cookie of a login site; its tests hold the login cookies of Google, Facebook, X, LinkedIn and Instagram that the list marks Marketing.
-- **Supply chain:** a lockfile; the weekly bump pull request is reviewed before merge; the license notices of autoconsent (MPL-2.0), the Open Cookie Database (Apache-2.0) tldts (MIT) and the Bodoni Moda font (OFL-1.1) ship in the package.
+- **Supply chain:** a lockfile; the weekly bump pull request is reviewed before merge; the license notices of autoconsent (MPL-2.0), the Open Cookie Database (Apache-2.0), tldts (MIT), the Svelte runtime (MIT) and the Bodoni Moda font (OFL-1.1) ship in the package (NOTICE.txt, written by the build from the bundle's packages).
 
 ## Privacy
 

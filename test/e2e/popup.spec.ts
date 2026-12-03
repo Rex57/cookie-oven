@@ -466,3 +466,25 @@ test('each Help note sits nearer to its own control than to any other, on the ho
   await expect(popup.getByRole('dialog', { name: 'What each control does' }).getByRole('listitem')).toHaveCount(5);
   expect(await farNotes(popup)).toEqual([]);
 });
+
+test('the site name lines up with the logo, 360 px wide; in Help its badge sits outside the name (F7)', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await popup.setViewportSize({ width: 360, height: 560 });
+  const textLeft = () => popup.locator('.site span').evaluate((s) => {
+    const r = document.createRange();
+    r.selectNodeContents(s);
+    return r.getBoundingClientRect().left;
+  });
+  const logoLeft = await popup.locator('header img').evaluate((i) => i.getBoundingClientRect().left);
+  expect(await textLeft()).toBe(logoLeft);
+  await popup.getByRole('button', { name: 'Help: what each control does' }).click();
+  await expect(popup.getByRole('button', { name: 'Got it' })).toBeFocused();
+  const covered = await popup.locator('.site span').evaluate((s) => {
+    const r = document.createRange();
+    r.selectNodeContents(s);
+    const t = r.getBoundingClientRect();
+    return [...document.querySelectorAll('.badge')].map((b) => b.getBoundingClientRect()).filter((b) => b.left < t.right && t.left < b.right && b.top < t.bottom && t.top < b.bottom).length;
+  });
+  expect(covered).toBe(0);
+});

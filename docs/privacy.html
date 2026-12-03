@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cookie Oven: privacy</title>
+  <style>
+    body { margin: 0; background: #fff8f2; color: #190300; font: 16px/1.55 system-ui, sans-serif; }
+    main { max-width: 680px; margin: 0 auto; padding: 32px 20px 56px; }
+    h1, h2 { font-family: Georgia, serif; font-style: italic; font-weight: 600; line-height: 1.2; }
+    h1 { font-size: 34px; margin: 0 0 4px; }
+    h2 { font-size: 22px; margin: 32px 0 8px; color: #fb5e0d; }
+    code { background: #f6ece3; border-radius: 4px; padding: 1px 5px; font-size: 14px; }
+    a { color: #b83f00; }
+    :focus-visible { outline: 3px solid #2b6cb0; outline-offset: 2px; }
+    .lead { color: #7d6b62; margin-top: 0; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Cookie Oven: privacy</h1>
+  <p class="lead">Cookie Oven answers cookie consent pop-ups and removes tracker cookies, from one preset. Everything it does stays on your device.</p>
+
+  <h2>Nothing leaves your device</h2>
+  <p>Cookie Oven has no account, no server and no telemetry. It sends no request of its own: its rules, its cookie list and its font are inside the extension. It does not sell, share or send any data.</p>
+
+  <h2>What it reads</h2>
+  <ul>
+    <li><strong>Cookie names, never cookie values.</strong> It reads the name and the site of each cookie to sort it (needed, analytics, marketing or unknown) and to remove the trackers your preset refuses.</li>
+    <li><strong>The site of the tab.</strong> It reads the address of a page to know its site, for the pause and the counts.</li>
+    <li><strong>The consent pop-up on a page.</strong> It looks for a known cookie pop-up on the page and clicks its answer, or hides it.</li>
+  </ul>
+
+  <h2>What it stores, and where</h2>
+  <p>All of it is in the browser's own extension storage, on this device.</p>
+  <ul>
+    <li><code>storage.session</code> (gone when the browser closes): the counts for each site (<code>siteCounts</code>); each open tab's site and what was counted on it (<code>pages</code>); the cookie names already counted on a site (<code>seen:</code> keys); and whether a cleanup is still running.</li>
+    <li><code>storage.local</code> (kept until you remove the extension): your preset (<code>preset</code>), the sites you paused (<code>paused</code>), whether you finished the setup (<code>setupDone</code>), the look of your last baked cookie (<code>bake</code>, a random number) and the counts of all time (<code>totals</code>).</li>
+  </ul>
+
+  <h2>Private windows</h2>
+  <p>Cookie Oven runs in a private window only when you allow it in the extension's details. There it answers pop-ups and removes trackers by your preset, but it counts nothing and stores nothing from a private window.</p>
+
+  <h2>Permissions, and why</h2>
+  <ul>
+    <li><code>*://*/*</code> (all sites): to answer pop-ups and clean cookies on every site you visit.</li>
+    <li><code>scripting</code>: to run the fixed functions of the autoconsent rules (by their id, never page text) that answer some pop-ups.</li>
+    <li><code>storage</code>: to keep your preset, your paused sites and the counts.</li>
+    <li><code>cookies</code>: to read cookie names and remove the trackers your preset refuses.</li>
+  </ul>
+
+  <h2>Contact</h2>
+  <p>Questions or problems: open an issue at <a href="https://github.com/Rex57/cookie-oven/issues">github.com/Rex57/cookie-oven/issues</a>.</p>
+</main>
+</body>
+</html>

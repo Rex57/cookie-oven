@@ -38,31 +38,31 @@
   class="card"
   role="group"
   tabindex="0"
-  aria-label="{card.name}: {card.label}"
-  aria-roledescription="card"
+  aria-label="{chrome.i18n.getMessage(card.name)}: {chrome.i18n.getMessage(card.label)}"
+  aria-roledescription={chrome.i18n.getMessage('card')}
   style:transform="translateX({dragX}px)"
   onkeydown={key}
   onpointerdown={(e) => (startX = e.clientX)}
 >
   {#key card.id}
     <div class="face" in:fly={{ x: 120 * dir, duration: 300 * T }}>
-      <Cookie {preset} size={110} label="{card.name} cookie" />
-      <b class="display">{card.name}</b>
-      <small>{card.label}</small>
+      <Cookie {preset} size={110} label={chrome.i18n.getMessage('cookieNamed', chrome.i18n.getMessage(card.name))} />
+      <b class="display">{chrome.i18n.getMessage(card.name)}</b>
+      <small>{chrome.i18n.getMessage(card.label)}</small>
     </div>
   {/key}
 </div>
 <div class="nav">
-  <button class="arrow" aria-label="Previous card" onclick={() => step(-1)}>‹</button>
+  <button class="arrow" aria-label={chrome.i18n.getMessage('previousCard')} onclick={() => step(-1)}>‹</button>
   <span class="dots" aria-hidden="true">{#each PRESETS as p (p.id)}<span class:on={p.id === card.id}></span>{/each}</span>
-  <button class="arrow" aria-label="Next card" onclick={() => step(1)}>›</button>
+  <button class="arrow" aria-label={chrome.i18n.getMessage('nextCard')} onclick={() => step(1)}>›</button>
 </div>
 {#if preset.kind === 'custom'}
   <fieldset class="tops">
-    <legend>Toppings</legend>
-    <label><span>Analytics chips <small>measure your visits</small></span><input type="checkbox" role="switch" checked={preset.analytics} onchange={(e) => (preset = { ...preset, analytics: e.currentTarget.checked })} /></label>
-    <label><span>Marketing chips <small>follow you for ads</small></span><input type="checkbox" role="switch" checked={preset.marketing} onchange={(e) => (preset = { ...preset, marketing: e.currentTarget.checked })} /></label>
-    <label class="locked"><span>Site settings <small>always included</small></span><input type="checkbox" role="switch" checked disabled /></label>
+    <legend>{chrome.i18n.getMessage('toppings')}</legend>
+    <label><span>{chrome.i18n.getMessage('analyticsChips')} <small>{chrome.i18n.getMessage('analyticsChipsNote')}</small></span><input type="checkbox" role="switch" checked={preset.analytics} onchange={(e) => (preset = { ...preset, analytics: e.currentTarget.checked })} /></label>
+    <label><span>{chrome.i18n.getMessage('marketingChips')} <small>{chrome.i18n.getMessage('marketingChipsNote')}</small></span><input type="checkbox" role="switch" checked={preset.marketing} onchange={(e) => (preset = { ...preset, marketing: e.currentTarget.checked })} /></label>
+    <label class="locked"><span>{chrome.i18n.getMessage('siteSettings')} <small>{chrome.i18n.getMessage('siteSettingsNote')}</small></span><input type="checkbox" role="switch" checked disabled /></label>
   </fieldset>
 {/if}
 

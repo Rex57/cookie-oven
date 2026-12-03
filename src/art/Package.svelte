@@ -39,14 +39,14 @@
     <rect x="12" y="22" width="56" height="66" rx="13" fill="rgba(200,225,235,0.22)" stroke="#7f9fae" stroke-width="2" />
     <rect x="17" y="30" width="4" height="46" rx="2" fill="#fff" opacity="0.55" />
     <rect x="22" y="42" width="36" height="16" rx="3" fill="#fff8f2" stroke={ink} stroke-width="0.8" />
-    <text x="40" y="53.5" class="name">{kind === 'flour' ? 'Flour' : 'Sugar'}</text>
+    <text x="40" y="53.5" class="name">{kind === 'flour' ? chrome.i18n.getMessage('flour') : chrome.i18n.getMessage('sugar')}</text>
   {:else if kind === 'chocochips'}
     <defs><clipPath id="win-{uid}"><rect x="24" y="56" width="32" height="28" rx="6" /></clipPath></defs>
     <path d="M14 22 L66 22 L71 88 L9 88 Z" fill="#c99761" stroke={ink} stroke-width="1.2" />
     <path d="M14 22 L66 22 L64 14 L16 14 Z" fill="#b38150" stroke={ink} stroke-width="1.2" />
     <path d="M16 14 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4 l4 -4 l4 4" fill="none" stroke={ink} stroke-width="1.2" stroke-linejoin="round" />
     <rect x="14" y="30" width="52" height="16" fill="#fb5e0d" />
-    <text x="40" y="41" class="name light" style:font-size="8.5px">Chocochips</text>
+    <text x="40" y="41" class="name light" style:font-size="8.5px">{chrome.i18n.getMessage('chocochips')}</text>
     <rect x="24" y="56" width="32" height="28" rx="6" fill="#fff8f2" />
     <g clip-path="url(#win-{uid})">
       {#each CHIPS as [x, y], i (i)}{#if i < Math.round(r * CHIPS.length)}<path d="M{x} {y - 3} C{x + 2.8} {y} {x + 2.4} {y + 2} {x} {y + 2} C{x - 2.4} {y + 2} {x - 2.8} {y} {x} {y - 3} Z" fill="#3a1606" />{/if}{/each}
@@ -68,7 +68,7 @@
       <path d="M15 {wrapTop} H57 L54 {wrapTop + 5} H18 Z" fill="#efe2d4" stroke={ink} stroke-width="0.8" />
     {/if}
     <rect x="15" y="70" width="42" height="13" fill="#fb5e0d" />
-    <text x="36" y="79.6" class="name light" style:font-size="9px">Butter</text>
+    <text x="36" y="79.6" class="name light" style:font-size="9px">{chrome.i18n.getMessage('butter')}</text>
   {:else if kind === 'eggs'}
     <!-- the open lid behind, the tray of six cups, the eggs (back row first), the front lip -->
     <path d="M10 22 L70 22 L68 40 L12 40 Z" fill="#c9b99f" stroke={ink} stroke-width="1.1" />
@@ -82,7 +82,7 @@
     {/each}
     <path d="M6 70 L74 70 L71 86 L9 86 Z" fill="#e6dac4" stroke={ink} stroke-width="1.1" />
     <rect x="26" y="72.5" width="28" height="10" rx="2" fill="#fff8f2" stroke={ink} stroke-width="0.8" />
-    <text x="40" y="80.3" class="name small">Eggs</text>
+    <text x="40" y="80.3" class="name small">{chrome.i18n.getMessage('eggs')}</text>
   {:else}
     <defs>
       <clipPath id="salt-{uid}"><path d="M24 30 H56 L60 80 Q60 88 52 88 H28 Q20 88 20 80 Z" /></clipPath>
@@ -100,7 +100,7 @@
     <path d="M24 30 H56 L60 80 Q60 88 52 88 H28 Q20 88 20 80 Z" fill="rgba(200,225,235,0.22)" stroke="#7f9fae" stroke-width="2" />
     <rect x="25" y="36" width="3.5" height="40" rx="1.75" fill="#fff" opacity="0.55" />
     <rect x="30" y="48" width="20" height="12" rx="2" fill="#fff8f2" stroke={ink} stroke-width="0.8" />
-    <text x="40" y="57" class="name small">Salt</text>
+    <text x="40" y="57" class="name small">{chrome.i18n.getMessage('salt')}</text>
   {/if}
 </svg>
 

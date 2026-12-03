@@ -1,14 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import list from '../vendor/open-cookie-database.json' with { type: 'json' };
-import { buildCookieTable, classify } from '../src/classifier.ts';
+import sorted from '../vendor/sorted-names.json' with { type: 'json' };
+import { buildCookieTable, classify, riskyNames } from '../src/classifier.ts';
 
 const table = buildCookieTable(list);
 const entries = Object.values(list).flat();
 
+// N1: the counts hold only at the commit they were counted; after a bump they are skipped (the class tests and the bump
+// check below run at every commit).
+const COUNTED = '7786335566460016f07a50705a92fc781c976f6f';
+const counted = readFileSync(new URL('../NOTICE', import.meta.url), 'utf8').includes(`at commit ${COUNTED} `);
 // The controller's count at 7786335 (decisions.md), less D12's 20 plain words (17 exact, 3 prefixes; 17 move to the host rules,
 // lantern, CAID and visitor_id have no host); progress.md names each difference.
-test('the cookie table built from the vendored list holds the counted rules', () => {
+test('the cookie table built from the vendored list holds the counted rules', { skip: counted ? false : `the counts were taken at the list's commit ${COUNTED}; NOTICE names another commit` }, () => {
   assert.equal(Object.keys(table.exact).filter((n) => n !== '_ga').length, 941); // less D13's 11 opt-out names
   assert.equal(table.exact._ga, 'analytics');
   assert.equal(table.prefixes.length, 115);
@@ -178,4 +184,34 @@ test('over all list entries: a common word, a consent-tool word or a needed name
   ];
   const domains = ['shop.example', ...new Set(entries.map((e) => /^\s*\.?([a-z0-9-]+(?:\.[a-z0-9-]+)+)/.exec(e.domain.toLowerCase())?.[1]).filter((h) => h !== undefined))];
   for (const n of probes) for (const d of domains) assert.ok(!['analytics', 'marketing'].includes(classify(n, d)), `${n} on ${d}`);
+});
+
+// T-4 (D3): the bump check. A Marketing or Analytics list name with letters only, or with a session, opt-out or consent
+// word, is risky; each risky name must be in vendor/sorted-names.json (a person has sorted it).
+const unsorted = (l: typeof list, names: string[]) => riskyNames(l).filter((n) => !names.includes(n));
+// The bump check over a list: it fails while a risky name is not sorted, and its message names each one.
+const bumpCheck = (l: typeof list, names: string[]) => {
+  const missing = unsorted(l, names);
+  assert.deepEqual(missing, [], `risky names not in vendor/sorted-names.json: ${missing.join(', ')}`);
+};
+
+test('riskyNames gives each Marketing or Analytics name of letters only or with a session, opt-out or consent word; the vendored list passes the bump check', () => {
+  const risky = riskyNames(list);
+  for (const n of ['td', 'AdID', 'DSID', 'gcl', 'SID', 'HSID', 'AMP_TOKEN', '__gpi_optout', 'ToptOut', '_twitter_sess', 'auth_token', 'BizographicsOptOut', 'obsessionid-']) assert.ok(risky.includes(n), n);
+  for (const n of ['_ga', '_fbp', '_gid', 'cookiePreferences']) assert.ok(!risky.includes(n), n); // a sign or a digit and no word; a Functional name
+  bumpCheck(list, sorted);
+});
+
+const withNames = (...names: [string, string][]) => ({ ...list, Test: names.map(([category, cookie], i) => ({ id: `x${i}`, category, cookie, domain: '', description: '', retentionPeriod: '', dataController: '', privacyLink: '', wildcardMatch: '0' })) });
+
+test('a new Marketing name "theme" fails the bump check, which names it; with "theme" sorted it passes', () => {
+  const copy = withNames(['Marketing', 'theme']);
+  assert.throws(() => bumpCheck(copy, sorted), /not in vendor\/sorted-names\.json: theme\n/);
+  bumpCheck(copy, [...sorted, 'theme']);
+});
+
+test('a new Marketing name "theme" and a new Analytics name "sid_token" fail the check, which names both; sorted, they pass', () => {
+  const copy = withNames(['Marketing', 'theme'], ['Analytics', 'sid_token']);
+  assert.throws(() => bumpCheck(copy, sorted), /sorted-names\.json: sid_token, theme\n/);
+  bumpCheck(copy, [...sorted, 'theme', 'sid_token']);
 });
