@@ -9,7 +9,8 @@
   --tint: #f6ece3;
   --line: rgba(25, 3, 0, 0.12);
   --display: 'Bodoni Moda', serif;
-  --sans: system-ui, sans-serif;
+  /* the platform fonts by name: system-ui on Linux is often DejaVu Sans, too wide for the Help layout (CI, v1.0.0) */
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, 'Liberation Sans', sans-serif;
 }
 * { box-sizing: border-box; }
 body { margin: 0; font: 14px/1.35 var(--sans); color: var(--ink); background: var(--cream); }

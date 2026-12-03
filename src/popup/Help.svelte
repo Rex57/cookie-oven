@@ -57,16 +57,30 @@
   // k widens the grid: the first frame, which the measured pass replaces at once, needs only a rough place
   function place(height: (i: number, w: number) => number, k = 1) {
     const fixed: Rect[] = [...rects.map((m) => ({ left: m.x - 6, top: m.y - 6, w: m.w + 12, h: m.h + 12 })), ...rects.filter((m) => m.end).map((m) => ({ ...m.badge, w: 20, h: 20 })), { left: BW - 160, top: 4, w: 156, h: 36 }]; // "Privacy" and "Got it"
-    // the good spots of each note, best first, found once; the search skips those that hit a note already placed
-    // a note with no good spot (a long site name can crowd its neighbours) takes the nearest free spot, not a pile at the corner
-    const good = rects.map((_, i) => {
-      const h = (w: number) => height(i, w);
-      const s = spots(i, h, fixed, k);
-      return (s.length ? s : spots(i, h, fixed, k, false)).sort((a, b) => a.score - b.score);
-    });
-    const order = rects.map((_, i) => i).sort((a, b) => good[a].length - good[b].length);
-    // depth-first: each note tries its best few free spots in turn, so one note's pick never leaves another with none;
-    // when no full layout is found within the budget, the deepest partial one wins and the rest sit at the corner
+    // the spots of each note, best first, found once: its good spots, or with none (a long site name can crowd its
+    // neighbours) its nearest free spots; loose: the nearest free spots of every note
+    const lists = (loose = false) =>
+      rects.map((_, i) => {
+        const h = (w: number) => height(i, w);
+        const s = loose ? [] : spots(i, h, fixed, k);
+        return (s.length ? s : spots(i, h, fixed, k, false)).sort((a, b) => a.score - b.score);
+      });
+    let found = search(lists());
+    // a crowded popup (a wide system font, such as DejaVu Sans on Linux) can have no full layout of good spots: then the
+    // search runs again over every free spot, so no note covers a control or another note
+    if (found.best.length < rects.length) {
+      const loose = search(lists(true));
+      if (loose.best.length > found.best.length) found = loose;
+    }
+    const out: Rect[] = [];
+    found.order.forEach((i, n) => (out[i] = found.best[n] ?? { left: 8, top: 8, w: WIDTHS[0], h: height(i, WIDTHS[0]) }));
+    return rects.map((m, i) => ({ ...m, left: out[i].left, top: out[i].top, nw: out[i].w }));
+  }
+  // The notes with the fewest spots are placed first. Depth-first: each note tries its best few free spots in turn, so
+  // one note's pick never leaves another with none; when no full layout is found within the budget, the deepest partial
+  // one wins and the rest sit at the corner.
+  function search(good: { r: Rect; score: number }[][]) {
+    const order = good.map((_, i) => i).sort((a, b) => good[a].length - good[b].length);
     let best: Rect[] = [], budget = 20_000;
     const placed: Rect[] = [];
     const dfs = (k: number): boolean => {
@@ -85,9 +99,7 @@
       return false;
     };
     dfs(0);
-    const out: Rect[] = [];
-    order.forEach((i, n) => (out[i] = best[n] ?? { left: 8, top: 8, w: WIDTHS[0], h: height(i, WIDTHS[0]) }));
-    return rects.map((m, i) => ({ ...m, left: out[i].left, top: out[i].top, nw: out[i].w }));
+    return { order, best };
   }
   let notes = $state<HTMLElement[]>([]);
   let marks = $state(place((i, w) => est(rects[i].text, w), 4));

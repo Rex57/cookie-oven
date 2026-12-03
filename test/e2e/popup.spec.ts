@@ -514,3 +514,21 @@ test('a long site name: in Help no badge covers a control, the name or another b
   });
   expect(bad).toEqual([]);
 });
+
+test('a crowded popup (a wide system font): on Ingredients no Help note covers a control or another note (CI)', async ({ context, server, openPopup }) => {
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await front(popup);
+  // text wider than the platform fonts at 11 px: the good spots of the notes do not all fit
+  await popup.addStyleTag({ content: '.note { font-size: 13px !important; line-height: 16px !important; }' });
+  await popup.getByRole('button', { name: 'Ingredients' }).click();
+  await popup.waitForTimeout(1_500); // the packages' entry ends
+  await popup.getByRole('button', { name: 'Help: what each control does' }).click();
+  await expect(popup.getByRole('dialog', { name: 'What each control does' }).getByRole('listitem')).toHaveCount(5);
+  expect(await helpOverlaps(popup)).toEqual([]);
+  const notesHit = await popup.evaluate(() => {
+    const n = [...document.querySelectorAll('[role="dialog"] li')].map((e) => e.getBoundingClientRect());
+    return n.flatMap((a, i) => n.flatMap((b, j) => (j > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom ? [`note ${i + 1} covers note ${j + 1}`] : [])));
+  });
+  expect(notesHit).toEqual([]);
+});
