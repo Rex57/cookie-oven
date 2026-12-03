@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import list from '../vendor/open-cookie-database.json' with { type: 'json' };
-import { buildCookieTable, classify } from '../src/classifier.ts';
+import sorted from '../vendor/sorted-names.json' with { type: 'json' };
+import { buildCookieTable, classify, riskyNames } from '../src/classifier.ts';
 
 const table = buildCookieTable(list);
 const entries = Object.values(list).flat();
@@ -178,4 +179,25 @@ test('over all list entries: a common word, a consent-tool word or a needed name
   ];
   const domains = ['shop.example', ...new Set(entries.map((e) => /^\s*\.?([a-z0-9-]+(?:\.[a-z0-9-]+)+)/.exec(e.domain.toLowerCase())?.[1]).filter((h) => h !== undefined))];
   for (const n of probes) for (const d of domains) assert.ok(!['analytics', 'marketing'].includes(classify(n, d)), `${n} on ${d}`);
+});
+
+// T-4 (D3): the bump check. A Marketing or Analytics list name with letters only, or with a session, opt-out or consent
+// word, is risky; each risky name must be in vendor/sorted-names.json (a person has sorted it).
+const unsorted = (l: typeof list, names: string[]) => riskyNames(l).filter((n) => !names.includes(n));
+
+test('riskyNames over the vendored list gives the 490 risky names of D3, and each is in vendor/sorted-names.json', () => {
+  const risky = riskyNames(list);
+  assert.equal(risky.length, 490); // decisions.md: 437 of letters only, 72 with a word, 19 both
+  for (const n of ['td', 'AdID', 'DSID', 'gcl', 'SID', 'HSID', 'AMP_TOKEN', '__gpi_optout', 'ToptOut', '_twitter_sess', 'auth_token', 'BizographicsOptOut', 'obsessionid-']) assert.ok(risky.includes(n), n);
+  for (const n of ['_ga', '_fbp', '_gid', 'cookiePreferences']) assert.ok(!risky.includes(n), n); // a sign or a digit and no word; a Functional name
+  assert.deepEqual(unsorted(list, sorted), []);
+});
+
+test('a new Marketing name "theme" and a new Analytics name "sid_token" fail the check, which names both; sorted, they pass', () => {
+  const copy = { ...list, Test: [
+    { id: 'x1', category: 'Marketing', cookie: 'theme', domain: '', description: '', retentionPeriod: '', dataController: '', privacyLink: '', wildcardMatch: '0' },
+    { id: 'x2', category: 'Analytics', cookie: 'sid_token', domain: '', description: '', retentionPeriod: '', dataController: '', privacyLink: '', wildcardMatch: '0' },
+  ] };
+  assert.deepEqual(unsorted(copy, sorted), ['sid_token', 'theme']);
+  assert.deepEqual(unsorted(copy, [...sorted, 'theme', 'sid_token']), []);
 });

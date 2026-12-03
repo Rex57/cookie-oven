@@ -1,0 +1,74 @@
+# D4: the weekly bump. Sets autoconsent to its latest version and the Open Cookie Database to the latest commit of its
+# main branch (its default branch), runs the full check here (a pull request opened with the workflow token starts no other workflow), then
+# opens or updates one pull request from bump/weekly with the result and the new risky names. It never pushes to main.
+# Owner step: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+name: Weekly bump
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - name: Bump autoconsent and the cookie list
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/bump.ts > "$RUNNER_TEMP/bump.md"
+      - name: Update the lockfile
+        run: npm install --package-lock-only --ignore-scripts
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: npm run check
+        id: check
+        continue-on-error: true
+        shell: bash
+        run: npm run check 2>&1 | tee "$RUNNER_TEMP/check.log"
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OUTCOME: ${{ steps.check.outcome }}
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -C bump/weekly
+          git add package.json package-lock.json NOTICE vendor/
+          if git diff --cached --quiet; then
+            echo 'Nothing to bump.'
+            exit 0
+          fi
+          git commit -m 'Weekly bump: autoconsent and the Open Cookie Database'
+          git push --force origin bump/weekly
+          {
+            cat "$RUNNER_TEMP/bump.md"
+            echo
+            echo "## npm run check: $OUTCOME"
+            echo
+            echo '```'
+            tail -n 60 "$RUNNER_TEMP/check.log"
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+          if [ "$(gh pr list --head bump/weekly --state open --json number --jq length)" = 0 ]; then
+            gh pr create --base main --head bump/weekly --title 'Weekly bump: autoconsent and the Open Cookie Database' --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr edit bump/weekly --body-file "$RUNNER_TEMP/body.md"
+          fi
+      - name: Report a failed check
+        if: steps.check.outcome == 'failure'
+        run: exit 1

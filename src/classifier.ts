@@ -24,6 +24,12 @@ const LOGIN_SITES = new Set(['google', 'youtube', 'facebook', 'instagram', 'x', 
 const neverDeletes = (name: string) => COMMON_WORDS.has(name.toLowerCase()) || CONSENT_WORD.test(name) || OPT_OUT_WORD.test(name);
 const typeOf = (category: string): CookieType | undefined =>
   category === 'Analytics' ? 'analytics' : category === 'Marketing' ? 'marketing' : undefined;
+// D3 (the bump check): each Marketing or Analytics list name of letters only, or with a session, opt-out or consent word,
+// sorted; a person sorts a new one into vendor/sorted-names.json (and a classifier rule when it needs one).
+export const riskyNames = (list: Record<string, ListEntry[]>): string[] =>
+  [...new Set(Object.values(list).flat().filter((e) => typeOf(e.category)).map((e) => e.cookie))]
+    .filter((n) => /^[A-Za-z]+$/.test(n) || SESSION_WORD.test(n) || OPT_OUT_WORD.test(n) || CONSENT_WORD.test(n))
+    .sort();
 // The first host in the list's free-text domain field: "facebook.com (3rd party)" gives facebook.com.
 const hostOf = (domain: string) => /^\s*\.?([a-z0-9-]+(?:\.[a-z0-9-]+)+)\b/.exec(domain.toLowerCase())?.[1];
 
