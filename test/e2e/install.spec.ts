@@ -18,7 +18,7 @@ test('the release zip, unpacked into a new folder, loads as an extension: the se
   const context = await chromium.launchPersistentContext('', { channel: 'chromium', args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`] });
   try {
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
-    expect(await worker.evaluate(() => chrome.runtime.getManifest().version)).toBe('1.0.0');
+    expect(await worker.evaluate(() => chrome.runtime.getManifest().version)).toBe(pkg.version);
     const popup = await context.newPage();
     await popup.goto(`chrome-extension://${new URL(worker.url()).host}/popup.html`);
     await expect(popup.getByRole('img', { name: 'Ordinary cookie with 5 chips' })).toBeVisible();

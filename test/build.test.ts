@@ -24,6 +24,16 @@ test('the chromium target writes a manifest with the four design limits', () => 
   for (const f of ['background.js', 'content.js']) assert.ok(readFileSync(join(root, 'dist/chromium', f)).length > 0);
 });
 
+// The store's automated review rejects a permission that the code does not name (v1.0.0 was rejected for scripting,
+// which was reached only through the chrome object passed to handleConsentMessage).
+test('the built background script names chrome.<permission>. for each manifest permission', () => {
+  const run = build('--target', 'chromium');
+  assert.equal(run.status, 0, run.stderr);
+  const m = JSON.parse(readFileSync(join(root, 'dist/chromium/manifest.json'), 'utf8'));
+  const js = readFileSync(join(root, 'dist/chromium/background.js'), 'utf8');
+  for (const p of m.permissions) assert.ok(js.includes(`chrome.${p}.`), `chrome.${p}. is not in background.js`);
+});
+
 test('the build copies _locales; the manifest reads its name, short name and description from it, in English by default (T-1, D8)', () => {
   const run = build('--target', 'chromium');
   assert.equal(run.status, 0, run.stderr);
@@ -138,17 +148,16 @@ test('dist/chromium/privacy.html is byte-equal to docs/privacy.html and names ea
 });
 
 // T-2: the release package (D7, D10, D11).
-const zipFile = join(root, 'dist/cookie-oven-chromium-1.0.0.zip');
+const zipFile = join(root, `dist/cookie-oven-chromium-${pkg.version}.zip`);
 const unzip = (...args: string[]) => spawnSync('unzip', args, { encoding: 'utf8' }).stdout;
 
-test('the release build writes dist/cookie-oven-chromium-1.0.0.zip: the manifest at its root with version 1.0.0 as in package.json, the notices, LICENSE and _locales, and no source map', () => {
+test('the release build writes dist/cookie-oven-chromium-<version>.zip: the manifest at its root with the version of package.json, the notices, LICENSE and _locales, and no source map', () => {
   const run = build('--target', 'chromium');
   assert.equal(run.status, 0, run.stderr);
-  assert.equal(pkg.version, '1.0.0');
   const names = unzip('-Z1', zipFile).trim().split('\n');
   for (const f of ['manifest.json', 'NOTICE.txt', 'LICENSE', '_locales/en/messages.json', 'background.js', 'popup.html']) assert.ok(names.includes(f), `${f} not in the zip: ${names}`);
   assert.deepEqual(names.filter((f) => f.endsWith('.map')), []);
-  assert.equal(JSON.parse(unzip('-p', zipFile, 'manifest.json')).version, '1.0.0');
+  assert.equal(JSON.parse(unzip('-p', zipFile, 'manifest.json')).version, pkg.version);
 });
 
 test('the notices file holds the license text of each npm package with code in the bundle (esbuild metafile), the font and the vendored list', () => {

@@ -6,8 +6,11 @@ import { withDefaults } from './settings.ts';
 
 const cleanup = createCleanup(chrome);
 
+// The store's review counts a permission as used only where the code names it, so chrome.scripting is named here, not
+// only reached inside handleConsentMessage through the object it is given (v1.0.0 was rejected for an unused scripting).
+const consentDeps = { runtime: chrome.runtime, storage: chrome.storage, scripting: { executeScript: chrome.scripting.executeScript.bind(chrome.scripting) } };
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  handleConsentMessage(msg, sender, chrome).then(sendResponse);
+  handleConsentMessage(msg, sender, consentDeps).then(sendResponse);
   return true;
 });
 
