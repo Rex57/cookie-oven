@@ -77,7 +77,8 @@
   .dots span.on { background: var(--accent); }
   .tops { border: 0; background: #fff; border-radius: 14px; padding: 6px 12px; margin: 0 0 10px; }
   .tops legend { font-size: 12px; color: var(--muted); padding: 6px 0 0; float: left; width: 100%; }
-  .tops label { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; font-weight: 600; font-size: 13px; }
+  /* clear: the legend floats (to sit inside the box), and a flex row beside a float is squeezed next to it */
+  .tops label { clear: both; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; font-weight: 600; font-size: 13px; }
   .tops label span { display: flex; flex-direction: column; }
   .tops input { appearance: none; width: 38px; height: 22px; border-radius: 999px; background: #d9d0c9; position: relative; cursor: pointer; flex: none; margin: 0; }
   .tops input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left 0.15s; }

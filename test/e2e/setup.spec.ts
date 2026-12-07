@@ -1,4 +1,5 @@
-import { test, expect } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { test, expect, front } from './fixtures.ts';
 
 test('keyboard only: Tab reaches the card, arrows change it, Custom shows the Toppings as switches, Enter on Start baking saves', async ({ worker, setupPage }) => {
   const page = setupPage;
@@ -37,6 +38,36 @@ test('the buttons change the card: Next card from Ordinary shows Plain, Previous
   await expect(page.getByRole('group', { name: /^Plain/ })).toBeVisible();
   await page.getByRole('button', { name: 'Previous card' }).click();
   await expect(page.getByRole('group', { name: /^Ordinary/ })).toBeVisible();
+});
+
+// Each Toppings row lies under the legend and spans the box: the floated legend squeezed the first row beside it,
+// 0 px wide, on the setup page and the order phone (v1.0.1, an owner's report).
+const toppingRows = (page: Page) =>
+  page.locator('.tops').evaluate((fs) => {
+    const box = fs.getBoundingClientRect(), legend = fs.querySelector('legend')!.getBoundingClientRect();
+    return [...fs.querySelectorAll('label')].flatMap((l, i) => {
+      const r = l.getBoundingClientRect();
+      return [
+        ...(r.top < legend.bottom ? [`row ${i + 1} is beside the legend`] : []),
+        ...(r.left < box.left || r.right > box.right ? [`row ${i + 1} is outside the box`] : []),
+        ...(r.width < 0.8 * box.width ? [`row ${i + 1} is ${Math.round(r.width)} px wide`] : []),
+      ];
+    });
+  });
+
+test('the Toppings rows of Custom sit under the legend and span the box, on the setup page and the order phone', async ({ setupPage, server, context, openPopup }) => {
+  await setupPage.setViewportSize({ width: 910, height: 880 });
+  for (let i = 0; i < 2; i++) await setupPage.getByRole('button', { name: 'Next card' }).click(); // Ordinary to Custom
+  await expect(setupPage.getByRole('switch', { name: /^Analytics chips/ })).toBeVisible();
+  expect(await toppingRows(setupPage)).toEqual([]);
+
+  await (await context.newPage()).goto(`${server}/blank.html`);
+  const popup = await openPopup();
+  await front(popup);
+  await popup.getByRole('button', { name: 'Make an order' }).click();
+  for (let i = 0; i < 2; i++) await popup.getByRole('button', { name: 'Next card' }).click();
+  await expect(popup.getByRole('switch', { name: /^Analytics chips/ })).toBeVisible();
+  expect(await toppingRows(popup)).toEqual([]);
 });
 
 test('the popup shows Finish setup before Start baking, which opens setup.html; after Start baking it does not show', async ({ context, server, openPopup, setupPage }) => {
